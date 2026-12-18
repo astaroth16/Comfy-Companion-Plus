@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Music Player (NowBar Sync)</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .player-card {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      padding: 14px 18px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(22, 8, 46, 0.92), rgba(11, 4, 26, 0.95));
+      border: 1.5px solid rgba(184, 41, 255, 0.55);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.75), var(--glow-violet);
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      overflow: hidden;
+    }
+
+    .cover-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+
+    .vinyl {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #0d061c 18%, #ff2a85 20%, #ffb800 38%, #1a0936 40%, #2e1065 65%, #090314 100%);
+      border: 2px solid var(--neon-magenta);
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.65);
+      animation: spinVinyl 5s linear infinite;
+    }
+
+    .vinyl.paused {
+      animation-play-state: paused;
+    }
+
+    .cover-art {
+      position: absolute;
+      inset: 0;
+      width: 58px;
+      height: 58px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.5);
+      display: none;
+    }
+
+    @keyframes spinVinyl {
+      to { transform: rotate(360deg); }
+    }
+
+    .track-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .now-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--neon-cyan);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: uppercase;
+    }
+
+    .track-title {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .track-artist {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sunset-gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 28px;
+    }
+
+    .bar {
+      width: 4px;
+      border-radius: 2px;
+      background: linear-gradient(to top, var(--neon-violet), var(--neon-magenta), var(--sunset-gold));
+      animation: eqBounce 0.8s ease-in-out infinite alternate;
+    }
+    .eq-bars.paused .bar {
+      animation-play-state: paused;
+    }
+
+    .bar:nth-child(1) { height: 10px; animation-duration: 0.55s; }
+    .bar:nth-child(2) { height: 22px; animation-duration: 0.75s; }
+    .bar:nth-child(3) { height: 15px; animation-duration: 0.45s; }
+    .bar:nth-child(4) { height: 26px; animation-duration: 0.65s; }
+    .bar:nth-child(5) { height: 12px; animation-duration: 0.5s; }
+
+    @keyframes eqBounce {
+      from { transform: scaleY(0.3); }
+      to { transform: scaleY(1); }
+    }
+
+    .progress-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--sunset-gold));
+      transition: width 0.5s linear;
+    }
+  </style>
+</head>
+<body>
+  <div class="player-card">
+    <div class="cover-wrap">
+      <div id="vinyl" class="vinyl"></div>
+      <img id="cover-art" class="cover-art" alt="" />
+    </div>
+    <div class="track-meta">
+      <div class="now-label"><span>🎵</span> <span id="source-label">SONANDO AHORA</span></div>
+      <div id="track-title" class="track-title">Synthwave Dreams - Night Drive</div>
+      <div id="track-artist" class="track-artist">ComfyGamers Radio</div>
+    </div>
+    <div id="eq" class="eq-bars">
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const titleEl = document.getElementById('track-title');
+    const artistEl = document.getElementById('track-artist');
+    const sourceEl = document.getElementById('source-label');
+    const vinylEl = document.getElementById('vinyl');
+    const coverEl = document.getElementById('cover-art');
+    const eqEl = document.getElementById('eq');
+    const progEl = document.getElementById('progress-fill');
+
+    function updateMusic(np) {
+      if (!np) return;
+      if (np.title) titleEl.textContent = np.title;
+      if (np.artist) artistEl.textContent = np.artist;
+      sourceEl.textContent = np.source ? `SONANDO • ${np.source}` : 'SONANDO AHORA';
+
+      if (np.artworkUrl) {
+        if (coverEl.getAttribute('src') !== np.artworkUrl) coverEl.src = np.artworkUrl;
+        coverEl.style.display = 'block';
+        vinylEl.style.display = 'none';
+      } else {
+        coverEl.removeAttribute('src');
+        coverEl.style.display = 'none';
+        vinylEl.style.display = 'block';
+      }
+
+      const playing = np.isPlaying !== false;
+      vinylEl.classList.toggle('paused', !playing);
+      eqEl.classList.toggle('paused', !playing);
+      eqEl.style.opacity = playing ? '1' : '0.25';
+
+      if (np.durationMs > 0) {
+        const pct = Math.min(100, Math.max(0, (np.positionMs / np.durationMs) * 100));
+        progEl.style.width = `${pct}%`;
+      } else {
+        progEl.style.width = '0%';
+      }
+    }
+
+    window.companionBus.on('init', (data) => {
+      if (data?.state?.nowPlaying) updateMusic(data.state.nowPlaying);
+    });
+
+    window.companionBus.on('music:update', (np) => {
+      updateMusic(np);
+    });
+  </script>
+</body>
+</html>

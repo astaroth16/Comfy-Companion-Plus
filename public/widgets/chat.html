@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Chat Twitch</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    #chat-wrapper {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px 14px;
+      gap: 9px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 8%, #000 18%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 8%, #000 18%);
+    }
+
+    .chat-msg {
+      position: relative;
+      background: linear-gradient(135deg, rgba(22, 9, 46, 0.92) 0%, rgba(13, 5, 29, 0.96) 100%);
+      border: 1px solid rgba(184, 41, 255, 0.38);
+      border-left: 4px solid var(--user-color, var(--neon-magenta));
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(184, 41, 255, 0.12);
+      animation: msgSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.42;
+      font-size: 15px;
+    }
+    body.use-blur .chat-msg {
+      backdrop-filter: blur(8px);
+      background: linear-gradient(135deg, rgba(22, 9, 46, 0.84) 0%, rgba(13, 5, 29, 0.90) 100%);
+    }
+
+    .chat-msg.highlight {
+      border-color: var(--sunset-gold);
+      border-left: 4px solid var(--sunset-gold);
+      background: linear-gradient(135deg, rgba(66, 20, 82, 0.92), rgba(36, 10, 48, 0.95));
+      box-shadow: var(--glow-gold);
+    }
+
+    .chat-msg.first-msg::after {
+      content: '✨ 1er MENSAJE';
+      position: absolute;
+      top: -8px;
+      right: 10px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--neon-magenta), var(--sunset-gold));
+      color: #fff;
+      letter-spacing: 0.6px;
+      box-shadow: 0 2px 8px rgba(255, 42, 133, 0.7);
+    }
+
+    @keyframes msgSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(24px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes msgFadeOut {
+      to {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.96);
+      }
+    }
+
+    .badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-broadcaster {
+      background: linear-gradient(90deg, #ff2a85, #ffb800);
+      color: #fff;
+      box-shadow: 0 0 8px rgba(255, 42, 133, 0.6);
+    }
+    .badge-moderator {
+      background: linear-gradient(90deg, #00f0ff, #0284c7);
+      color: #04101e;
+    }
+    .badge-vip {
+      background: linear-gradient(90deg, #e879f9, #a855f7);
+      color: #fff;
+    }
+    .badge-subscriber, .badge-prime {
+      background: rgba(184, 41, 255, 0.35);
+      border: 1px solid rgba(255, 184, 0, 0.6);
+      color: #ffd700;
+    }
+
+    .username {
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 16.5px;
+      letter-spacing: 0.3px;
+      color: var(--user-color, #ff2a85);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(184, 41, 255, 0.35);
+      margin-right: 4px;
+    }
+
+    .colon {
+      color: rgba(255, 255, 255, 0.6);
+      margin-right: 5px;
+      font-weight: 700;
+    }
+
+    .msg-content {
+      color: #f8fafc;
+      font-weight: 500;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    }
+
+    .emote {
+      display: inline-block;
+      height: 28px;
+      width: auto;
+      vertical-align: middle;
+      margin: -4px 2px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+    }
+
+    #chat-conn-pill {
+      position: fixed;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      background: rgba(16, 8, 36, 0.86);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+    #chat-conn-pill.hidden {
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="chat-conn-pill">🔄 Conectando al Companion Local (ws://127.0.0.1:3800/ws)...</div>
+  <div id="chat-wrapper"></div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const wrapper = document.getElementById('chat-wrapper');
+    const connPill = document.getElementById('chat-conn-pill');
+    const params = new URLSearchParams(location.search);
+    if (params.get('blur') === '1') document.body.classList.add('use-blur');
+    const parsedMax = parseInt(params.get('max'), 10);
+    const MAX_MESSAGES = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(parsedMax, 200) : 35;
+    let hideAfterSec = Number(params.get('hideAfter') || 0);
+    if (!Number.isFinite(hideAfterSec) || hideAfterSec < 0) hideAfterSec = 0;
+    let pillTimer = null;
+
+    function disposeMsgEl(el) {
+      if (!el) return;
+      if (el._hideTimer) { clearTimeout(el._hideTimer); el._hideTimer = null; }
+      if (el._fadeTimer) { clearTimeout(el._fadeTimer); el._fadeTimer = null; }
+      el.remove();
+    }
+
+    function hideConnPill() {
+      if (connPill) connPill.classList.add('hidden');
+    }
+
+    function renderMessage(msg) {
+      const msgId = msg?.id ? String(msg.id) : `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (msg?.id && wrapper.querySelector(`[data-id="${CSS.escape(msgId)}"]`)) {
+        return;
+      }
+      hideConnPill();
+      const el = document.createElement('div');
+      el.className = 'chat-msg';
+      if (msg.isHighlight) el.classList.add('highlight');
+      if (msg.isFirstMessage) el.classList.add('first-msg');
+      el.dataset.id = msgId;
+      el.dataset.user = (msg.username || '').toLowerCase();
+      el.style.setProperty('--user-color', msg.color || '#ff2a85');
+
+      // Badges
+      if (Array.isArray(msg.badges) && msg.badges.length > 0) {
+        const badgesSpan = document.createElement('span');
+        badgesSpan.className = 'badges';
+        for (const b of msg.badges) {
+          const bEl = document.createElement('span');
+          bEl.className = `badge badge-${b.type}`;
+          bEl.textContent = `${b.icon || ''} ${b.label || b.type}`.trim();
+          badgesSpan.appendChild(bEl);
+        }
+        el.appendChild(badgesSpan);
+      }
+
+      // Username
+      const userSpan = document.createElement('span');
+      userSpan.className = 'username';
+      userSpan.textContent = msg.displayName || msg.username;
+      el.appendChild(userSpan);
+
+      const colonSpan = document.createElement('span');
+      colonSpan.className = 'colon';
+      colonSpan.textContent = ':';
+      el.appendChild(colonSpan);
+
+      // Content tokens
+      const contentSpan = document.createElement('span');
+      contentSpan.className = 'msg-content';
+
+      const tokens = Array.isArray(msg.tokens) && msg.tokens.length > 0
+        ? msg.tokens
+        : [{ type: 'text', value: msg.rawText || '' }];
+
+      for (const tk of tokens) {
+        if (tk.type === 'emote' && tk.url) {
+          const img = document.createElement('img');
+          img.className = 'emote';
+          img.src = tk.url;
+          img.alt = tk.name || '';
+          contentSpan.appendChild(img);
+        } else {
+          contentSpan.appendChild(document.createTextNode(tk.value || ''));
+        }
+      }
+
+      el.appendChild(contentSpan);
+      wrapper.appendChild(el);
+
+      while (wrapper.children.length > MAX_MESSAGES) {
+        disposeMsgEl(wrapper.firstElementChild);
+      }
+
+      if (hideAfterSec > 0) {
+        el._hideTimer = setTimeout(() => {
+          el._hideTimer = null;
+          if (!el.isConnected) return;
+          el.style.animation = 'msgFadeOut 0.35s ease forwards';
+          el._fadeTimer = setTimeout(() => disposeMsgEl(el), 350);
+        }, hideAfterSec * 1000);
+      }
+    }
+
+    window.companionBus.on('init', (data) => {
+      if (data?.state?.chatConfig?.hideMessagesAfterSec !== undefined) {
+        if (!params.has('hideAfter')) {
+          hideAfterSec = Number(data.state.chatConfig.hideMessagesAfterSec || 0);
+        }
+      }
+      if (Array.isArray(data?.recentChat) && data.recentChat.length > 0) {
+        for (const msg of data.recentChat) {
+          renderMessage(msg);
+        }
+      } else if (connPill && wrapper.children.length === 0) {
+        const ch = data?.status?.channel || data?.state?.channel || 'twitch';
+        connPill.textContent = `💬 Chat #${ch} conectado — esperando mensajes...`;
+        connPill.classList.remove('hidden');
+        clearTimeout(pillTimer);
+        pillTimer = setTimeout(hideConnPill, 7000);
+      }
+    });
+
+    window.companionBus.on('ws:close', () => {
+      if (connPill && wrapper.children.length === 0) {
+        connPill.textContent = '⚠️ Reconectando con ComfyCompanion (puerto 3800)...';
+        connPill.classList.remove('hidden');
+      }
+    });
+
+    window.companionBus.on('chat:message', (msg) => {
+      renderMessage(msg);
+    });
+
+    window.companionBus.on('chat:clear', ({ username }) => {
+      if (!username) {
+        for (const child of Array.from(wrapper.children)) disposeMsgEl(child);
+      } else {
+        const u = username.toLowerCase();
+        for (const child of Array.from(wrapper.children)) {
+          if (child.dataset.user === u) disposeMsgEl(child);
+        }
+      }
+    });
+
+    window.companionBus.on('chat:delete', ({ id }) => {
+      for (const child of Array.from(wrapper.children)) {
+        if (child.dataset.id === id) disposeMsgEl(child);
+      }
+    });
+  </script>
+</body>
+</html>

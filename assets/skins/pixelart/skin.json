@@ -1,0 +1,83 @@
+{
+  "id": "pixelart",
+  "name": "Pixel Art",
+  "author": "NowBar",
+  "version": "2.1.0",
+  "description": "Cartucho retro 8-bit/16-bit con 12 paletas, bordes escalonados/dorados, barra RPG, remaches, estrellas y corazones.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 500,
+  "recommended_height": 160,
+  "tags": ["pixelart", "8bit", "retro"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Paleta retro",
+      "type": "select",
+      "default": "arcade",
+      "choices": [
+        { "value": "arcade", "label": "Arcade Neon" },
+        { "value": "gameboy", "label": "GameBoy Verde" },
+        { "value": "famicom", "label": "Famicom Rojo" },
+        { "value": "cyber", "label": "Cyber Azul" },
+        { "value": "sakura", "label": "Sakura 16-bit" },
+        { "value": "snes", "label": "SNES Morado" },
+        { "value": "dracula", "label": "Drácula Retro" },
+        { "value": "catppuccin", "label": "Catppuccin 16-bit" },
+        { "value": "sunset-gold", "label": "Atardecer Dorado" },
+        { "value": "emerald-rpg", "label": "Esmeralda RPG" },
+        { "value": "crimson-boss", "label": "Jefe Carmesí" },
+        { "value": "ice-kingdom", "label": "Reino Helado" }
+      ]
+    },
+    {
+      "key": "borderStyle",
+      "label": "Estilo de borde pixel",
+      "type": "select",
+      "default": "stepped",
+      "choices": [
+        { "value": "stepped", "label": "Cartucho escalonado" },
+        { "value": "double-frame", "label": "Doble marco RPG" },
+        { "value": "gold-trim", "label": "Marco dorado real" },
+        { "value": "minimal-px", "label": "Pixel limpio" }
+      ]
+    },
+    {
+      "key": "rpgHpBar",
+      "label": "Barra de vida estilo RPG",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "pixelateCover",
+      "label": "Pixelar carátula",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "cornerRivets",
+      "label": "Remaches de cartucho",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "floatingStars",
+      "label": "Estrellas pixeladas",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "rpgHearts",
+      "label": "Corazones RPG decorativos",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "crtScanlines",
+      "label": "Scanlines TV retro",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}

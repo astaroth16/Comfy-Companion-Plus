@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Custom Overlay Frame</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #frame-img, #frame-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      pointer-events: none;
+    }
+
+    #overlay-border-frame {
+      position: fixed;
+      inset: var(--ov-inset, 12px);
+      border-radius: var(--ov-radius, 18px);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+      box-sizing: border-box;
+    }
+
+    #overlay-border-frame.ov-bs-solid {
+      display: block;
+      border: var(--ov-bw, 4px) solid var(--ov-c1, #ff2a85);
+      box-shadow: 0 0 22px var(--ov-c1, #ff2a85);
+    }
+    #overlay-border-frame.ov-bs-dashed {
+      display: block;
+      border: var(--ov-bw, 4px) dashed var(--ov-c1, #ff2a85);
+      box-shadow: 0 0 18px var(--ov-c1, #ff2a85);
+    }
+    #overlay-border-frame.ov-bs-double {
+      display: block;
+      border: var(--ov-bw, 4px) double var(--ov-c1, #ff2a85);
+      outline: 2px solid var(--ov-c2, #00f0ff);
+      outline-offset: 4px;
+    }
+    #overlay-border-frame.ov-bs-cyber-corners {
+      display: block;
+      border-radius: 0;
+      background:
+        linear-gradient(var(--ov-c1, #ff2a85), var(--ov-c1, #ff2a85)) left top / 48px var(--ov-bw, 4px) no-repeat,
+        linear-gradient(var(--ov-c1, #ff2a85), var(--ov-c1, #ff2a85)) left top / var(--ov-bw, 4px) 48px no-repeat,
+        linear-gradient(var(--ov-c2, #00f0ff), var(--ov-c2, #00f0ff)) right top / 48px var(--ov-bw, 4px) no-repeat,
+        linear-gradient(var(--ov-c2, #00f0ff), var(--ov-c2, #00f0ff)) right top / var(--ov-bw, 4px) 48px no-repeat,
+        linear-gradient(var(--ov-c2, #00f0ff), var(--ov-c2, #00f0ff)) left bottom / 48px var(--ov-bw, 4px) no-repeat,
+        linear-gradient(var(--ov-c2, #00f0ff), var(--ov-c2, #00f0ff)) left bottom / var(--ov-bw, 4px) 48px no-repeat,
+        linear-gradient(var(--ov-c1, #ff2a85), var(--ov-c1, #ff2a85)) right bottom / 48px var(--ov-bw, 4px) no-repeat,
+        linear-gradient(var(--ov-c1, #ff2a85), var(--ov-c1, #ff2a85)) right bottom / var(--ov-bw, 4px) 48px no-repeat;
+      filter: drop-shadow(0 0 12px var(--ov-c1, #ff2a85));
+    }
+    #overlay-border-frame.ov-bs-pixel-frame {
+      display: block;
+      border-radius: 0;
+      box-shadow:
+        inset 0 0 0 var(--ov-bw, 4px) var(--ov-c1, #feae34),
+        inset 0 0 0 calc(var(--ov-bw, 4px) * 2) #0b0814,
+        0 0 0 var(--ov-bw, 4px) var(--ov-c2, #63c74d);
+    }
+    #overlay-border-frame.ov-bs-gradient-frame {
+      display: block;
+      padding: var(--ov-bw, 4px);
+      background: linear-gradient(135deg, var(--ov-c1, #ff2a85), var(--ov-c2, #00f0ff));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+    #overlay-border-frame.ov-bs-glow-vignette {
+      display: block;
+      inset: 0;
+      border-radius: 0;
+      box-shadow:
+        inset 0 0 55px var(--ov-c1, #ff2a85),
+        inset 0 0 110px var(--ov-c2, #00f0ff);
+      opacity: 0.72;
+    }
+
+    @property --ov-angle {
+      syntax: "<angle>";
+      initial-value: 0deg;
+      inherits: false;
+    }
+    #overlay-border-frame.ov-fx-pulse-glow {
+      animation: ovPulseGlow 1.8s ease-in-out infinite;
+    }
+    #overlay-border-frame.ov-fx-rainbow-flow {
+      padding: var(--ov-bw, 4px);
+      border-color: transparent !important;
+      background: linear-gradient(90deg, #ff2a85, #ffb800, #38bdf8, #a855f7, #4ade80, #ff2a85) !important;
+      background-size: 300% 300% !important;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: ovRainbow 4s linear infinite;
+    }
+    #overlay-border-frame.ov-fx-conic-sweep {
+      padding: var(--ov-bw, 4px);
+      border-color: transparent !important;
+      background: conic-gradient(from var(--ov-angle, 0deg), transparent 0deg, var(--ov-c1, #ff2a85) 70deg, var(--ov-c2, #00f0ff) 140deg, transparent 210deg) !important;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: ovConicSpin 3.2s linear infinite;
+    }
+    #overlay-border-frame.ov-fx-neon-flicker {
+      animation: ovFlicker 2.4s linear infinite;
+    }
+    #overlay-border-frame.ov-fx-cyber-shimmer {
+      animation: ovShimmer 2.5s ease-in-out infinite;
+    }
+    #overlay-border-frame.ov-fx-dual-breath {
+      animation: ovDualBreath 3s ease-in-out infinite;
+    }
+
+    @keyframes ovPulseGlow {
+      0%, 100% { opacity: 0.55; filter: drop-shadow(0 0 6px var(--ov-c1, #ff2a85)); }
+      50% { opacity: 1; filter: drop-shadow(0 0 24px var(--ov-c2, #00f0ff)); }
+    }
+    @keyframes ovRainbow {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    @keyframes ovConicSpin {
+      0% { --ov-angle: 0deg; }
+      100% { --ov-angle: 360deg; }
+    }
+    @keyframes ovFlicker {
+      0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+      20%, 24%, 55% { opacity: 0.35; }
+    }
+    @keyframes ovShimmer {
+      0%, 100% { filter: brightness(0.95) drop-shadow(0 0 8px var(--ov-c1, #ff2a85)); }
+      50% { filter: brightness(1.35) drop-shadow(0 0 22px var(--ov-c2, #00f0ff)); }
+    }
+    @keyframes ovDualBreath {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(0.996); }
+    }
+  </style>
+  <style id="custom-user-css"></style>
+</head>
+<body>
+  <img id="frame-img" alt="" />
+  <video id="frame-video" playsinline muted loop autoplay></video>
+  <div id="overlay-border-frame" aria-hidden="true"></div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const imgEl = document.getElementById('frame-img');
+    const videoEl = document.getElementById('frame-video');
+    const borderFrameEl = document.getElementById('overlay-border-frame');
+    const cssEl = document.getElementById('custom-user-css');
+    let currentMediaUrl = '';
+    let currentWasVideo = false;
+
+    function isVideoUrl(url = '') {
+      try {
+        const clean = decodeURIComponent(String(url));
+        return /\.(mp4|webm|mov|mkv)(\?|&|#|$)/i.test(clean);
+      } catch {
+        return /\.(mp4|webm|mov|mkv)(\?|&|#|$)/i.test(String(url));
+      }
+    }
+
+    function applyBorderFrame(ov = {}) {
+      const style = ov.frameBorderStyle || 'none';
+      const fx = ov.frameBorderEffect || 'none';
+      const c1 = ov.frameBorderColor || '#ff2a85';
+      const c2 = ov.frameBorderColor2 || '#00f0ff';
+      const bw = Math.max(1, Number(ov.frameBorderWidth ?? 4));
+      const rad = Math.max(0, Number(ov.frameBorderRadius ?? 18));
+      const inset = Math.max(0, Number(ov.frameBorderInset ?? 12));
+
+      borderFrameEl.style.setProperty('--ov-c1', c1);
+      borderFrameEl.style.setProperty('--ov-c2', c2);
+      borderFrameEl.style.setProperty('--ov-bw', `${bw}px`);
+      borderFrameEl.style.setProperty('--ov-radius', `${rad}px`);
+      borderFrameEl.style.setProperty('--ov-inset', `${inset}px`);
+
+      const classes = [];
+      if (style !== 'none') classes.push(`ov-bs-${style}`);
+      if (style !== 'none' && fx !== 'none') classes.push(`ov-fx-${fx}`);
+      borderFrameEl.className = classes.join(' ');
+    }
+
+    function applyOverlay(ov = {}) {
+      if (ov.customCss !== undefined) {
+        cssEl.textContent = ov.customCss;
+      }
+      applyBorderFrame(ov);
+
+      const opacity = ov.customFrameOpacity !== undefined ? Number(ov.customFrameOpacity) : 1;
+      imgEl.style.opacity = opacity;
+      videoEl.style.opacity = opacity;
+
+      const url = ov.customFrameMediaUrl || '';
+      if (url === currentMediaUrl) return;
+      currentMediaUrl = url;
+
+      if (!url) {
+        imgEl.style.display = 'none';
+        imgEl.removeAttribute('src');
+        videoEl.style.display = 'none';
+        if (currentWasVideo) {
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.load();
+          currentWasVideo = false;
+        }
+        return;
+      }
+
+      if (isVideoUrl(url)) {
+        imgEl.style.display = 'none';
+        imgEl.removeAttribute('src');
+        videoEl.src = url;
+        videoEl.style.display = 'block';
+        currentWasVideo = true;
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.style.display = 'none';
+        if (currentWasVideo) {
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.load();
+          currentWasVideo = false;
+        }
+        imgEl.src = url;
+        imgEl.style.display = 'block';
+      }
+    }
+
+    window.companionBus.on('init', (data) => {
+      if (data?.state?.overlayConfig) applyOverlay(data.state.overlayConfig);
+    });
+
+    window.companionBus.on('overlay:update', (ov) => {
+      if (ov) applyOverlay(ov);
+    });
+  </script>
+</body>
+</html>

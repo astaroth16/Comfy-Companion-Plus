@@ -1,0 +1,10 @@
+/target/
+/dist/
+/data/
+**/data/
+/media/
+**/media/
+/skins/
+*.log
+*.tmp
+*.bak

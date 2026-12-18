@@ -1,0 +1,75 @@
+{
+  "id": "vinyl-cassette",
+  "name": "Vinilo & Cassette",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Tocadiscos hi-fi retro de madera y metal con 10 acabados analógicos, color de vinilo elegible, viñeta cálida, brazo y medidor VU.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 510,
+  "recommended_height": 162,
+  "tags": ["vinyl", "cassette", "analog", "cozy"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Acabado analógico",
+      "type": "select",
+      "default": "walnut",
+      "choices": [
+        { "value": "walnut", "label": "Nogal & Ámbar" },
+        { "value": "hifi", "label": "Hi-Fi Plata 70s" },
+        { "value": "midnight", "label": "Vinilo Medianoche" },
+        { "value": "matcha", "label": "Matcha Analógico" },
+        { "value": "cherry-wood", "label": "Madera Cerezo Cálido" },
+        { "value": "gold-brass", "label": "Latón & Oro Vintage" },
+        { "value": "neon-tape", "label": "Cassette Neón 80s" },
+        { "value": "cream-radio", "label": "Radio Crema Retro" },
+        { "value": "espresso", "label": "Café Espresso Lo-Fi" },
+        { "value": "ocean-lofi", "label": "Brisa Azul Lo-Fi" }
+      ]
+    },
+    {
+      "key": "vinylColor",
+      "label": "Color del disco de vinilo",
+      "type": "select",
+      "default": "classic-black",
+      "choices": [
+        { "value": "classic-black", "label": "Vinilo Negro Clásico" },
+        { "value": "gold-disc", "label": "Disco de Oro" },
+        { "value": "translucent-red", "label": "Rubí Translúcido" },
+        { "value": "picture-glow", "label": "Edición Neón" }
+      ]
+    },
+    {
+      "key": "warmVignette",
+      "label": "Viñeta cálida analógica",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "spinningVinyl",
+      "label": "Disco de vinilo lateral",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "tonearm",
+      "label": "Brazo de tocadiscos",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "warmGrain",
+      "label": "Textura de cinta / grano",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "ledGlow",
+      "label": "Indicador LED cálido",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

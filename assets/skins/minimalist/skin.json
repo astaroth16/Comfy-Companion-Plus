@@ -1,0 +1,84 @@
+{
+  "id": "minimalist",
+  "name": "Minimalista",
+  "author": "NowBar",
+  "version": "2.1.0",
+  "description": "Diseño limpio, moderno y elegante con 10 temas de color, formas de esquina, alineación, halo dinámico y modo vinilo.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 460,
+  "recommended_height": 136,
+  "tags": ["clean", "modern", "minimal"],
+  "options": [
+    {
+      "key": "theme",
+      "label": "Tema / Paleta visual",
+      "type": "select",
+      "default": "dark",
+      "choices": [
+        { "value": "dark", "label": "Oscuro Clásico" },
+        { "value": "light", "label": "Claro Puro" },
+        { "value": "glass", "label": "Cristal (Glass)" },
+        { "value": "nord", "label": "Nord Ártico" },
+        { "value": "catppuccin", "label": "Catppuccin Mocha" },
+        { "value": "dracula", "label": "Drácula Nocturno" },
+        { "value": "rose-pine", "label": "Rosé Pine Suave" },
+        { "value": "lofi-cream", "label": "Papel Lo-Fi Crema" },
+        { "value": "oled-pure", "label": "OLED Negro Puro" },
+        { "value": "midnight-blue", "label": "Azul Medianoche" }
+      ]
+    },
+    {
+      "key": "cornerRadius",
+      "label": "Forma de esquinas",
+      "type": "select",
+      "default": "rounded",
+      "choices": [
+        { "value": "rounded", "label": "Redondeado" },
+        { "value": "pill", "label": "Píldora Suave" },
+        { "value": "sharp", "label": "Recto / Minimal" }
+      ]
+    },
+    {
+      "key": "textAlign",
+      "label": "Alineación del texto",
+      "type": "select",
+      "default": "left",
+      "choices": [
+        { "value": "left", "label": "Izquierda" },
+        { "value": "center", "label": "Centrado" }
+      ]
+    },
+    {
+      "key": "dynamicColor",
+      "label": "Color dinámico de carátula",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "accentColor",
+      "label": "Color de acento fijo",
+      "type": "color",
+      "default": "#7c6cff"
+    },
+    {
+      "key": "compact",
+      "label": "Modo compacto",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "accentBar",
+      "label": "Barra lateral de acento",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "artworkGlow",
+      "label": "Halo difuso en carátula",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

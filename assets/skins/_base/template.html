@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NowBar Widget — {{SKIN_ID}}</title>
+  <link rel="stylesheet" href="/skins/_base/base-layout.css" />
+  {{SKIN_CSS_LINK}}
+</head>
+<body>
+  <div
+    id="nb-root"
+    class="nb-widget"
+    data-skin="{{SKIN_ID}}"
+    data-state="stopped"
+    data-has-artwork="false"
+    data-demo="false"
+    data-hidden="false"
+    data-show-artwork="true"
+    data-show-progress="true"
+    data-show-source="true"
+  >
+    <div class="nb-bg-layer" aria-hidden="true"></div>
+    <div class="nb-card">
+      <div class="nb-artwork-wrap">
+        <img
+          class="nb-artwork-img"
+          data-slot="artwork"
+          alt="Album artwork"
+          decoding="async"
+        />
+        <div class="nb-artwork-fallback" aria-hidden="true">
+          <span class="nb-disc-ring"></span>
+          <span class="nb-disc-core"></span>
+        </div>
+        <div class="nb-artwork-overlay" aria-hidden="true"></div>
+        <span class="nb-status-dot" aria-hidden="true"></span>
+      </div>
+
+      <div class="nb-body">
+        <div class="nb-header-row">
+          <span class="nb-source-badge" data-slot="source">NowBar</span>
+          <span class="nb-status-label" data-slot="status-label">DETENIDO</span>
+          <div class="nb-visualizer" data-slot="visualizer" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="nb-title-wrap nb-marquee-wrap">
+          <span class="nb-marquee-inner nb-title" data-slot="title">Sin reproducción</span>
+        </div>
+
+        <div class="nb-artist-wrap nb-marquee-wrap">
+          <span class="nb-marquee-inner nb-artist" data-slot="artist">Reproduce música en tu PC</span>
+        </div>
+
+        <div class="nb-album-wrap nb-marquee-wrap">
+          <span class="nb-marquee-inner nb-album" data-slot="album"></span>
+        </div>
+
+        <div class="nb-progress-section">
+          <div class="nb-progress-track">
+            <div class="nb-progress-fill" data-slot="progress-fill"></div>
+            <div class="nb-progress-knob" aria-hidden="true"></div>
+          </div>
+          <div class="nb-time-row">
+            <span class="nb-time-current" data-slot="time-current">0:00</span>
+            <span class="nb-time-total" data-slot="time-total">0:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/skins/_base/base-widget.js"></script>
+  {{SKIN_JS_TAG}}
+</body>
+</html>

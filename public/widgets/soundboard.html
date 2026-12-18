@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Soundboard & Clips Overlay</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #sb-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 20px 28px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(22, 8, 48, 0.92), rgba(10, 3, 24, 0.95));
+      border: 2px solid var(--sb-color, #00f0ff);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), 0 0 24px var(--sb-color, #00f0ff);
+      opacity: 0;
+      transform: scale(0.7) translateY(30px);
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+    }
+
+    #sb-stage.active {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    #sb-media-img, #sb-media-video {
+      max-width: 340px;
+      max-height: 240px;
+      border-radius: 12px;
+      object-fit: contain;
+      display: none;
+    }
+
+    .sb-header {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 22px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+    }
+
+    .sb-meta {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--sunset-gold);
+    }
+  </style>
+</head>
+<body>
+  <div id="sb-stage">
+    <img id="sb-media-img" alt="" />
+    <video id="sb-media-video" playsinline muted loop></video>
+    <div id="sb-header" class="sb-header">🏆 GG Épico</div>
+    <div id="sb-meta" class="sb-meta">!gg • Activado por Chat</div>
+  </div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const stage = document.getElementById('sb-stage');
+    const imgEl = document.getElementById('sb-media-img');
+    const videoEl = document.getElementById('sb-media-video');
+    const headerEl = document.getElementById('sb-header');
+    const metaEl = document.getElementById('sb-meta');
+
+    let currentAudio = null;
+    let hideTimer = null;
+    let audioCtx = null;
+
+    function isVideoUrl(url = '') {
+      try {
+        const clean = decodeURIComponent(String(url));
+        return /\.(mp4|webm|mov|mkv)(\?|&|#|$)/i.test(clean);
+      } catch {
+        return /\.(mp4|webm|mov|mkv)(\?|&|#|$)/i.test(String(url));
+      }
+    }
+
+    function releaseAudio(a) {
+      if (!a) return;
+      try {
+        a.onended = null;
+        a.onerror = null;
+        a.pause();
+        a.src = '';
+      } catch {}
+    }
+
+    function unloadVideo(v) {
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch {}
+    }
+
+    function playSynthEffect(preset, volume = 0.85) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const presets = {
+          victory: [523.25, 659.25, 783.99, 1046.5, 1318.51],
+          'laser-hype': [330, 660, 990, 1320, 1760],
+          'sad-trombone': [392, 369.99, 349.23, 329.63],
+          jumpscare: [180, 880, 210, 940, 160],
+          powerup: [330, 392, 659.25, 523.25, 587.33, 783.99]
+        };
+        const notes = presets[preset] || presets.victory;
+        const now = audioCtx.currentTime;
+        const step = preset === 'sad-trombone' ? 0.25 : 0.09;
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * step);
+          gain.gain.setValueAtTime(0.001, now + idx * step);
+          gain.gain.exponentialRampToValueAtTime(0.2 * volume, now + idx * step + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * step + step * 3.2);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * step);
+          osc.stop(now + idx * step + step * 3.5);
+        });
+      } catch {}
+    }
+
+    window.companionBus.on('soundboard:trigger', (item) => {
+      if (!item) return;
+      const vol = Number(item.volume ?? 0.85);
+      releaseAudio(currentAudio);
+      currentAudio = null;
+
+      if (item.soundUrl) {
+        const a = new Audio(item.soundUrl);
+        a.volume = Math.min(1, Math.max(0, vol));
+        a.onended = () => { if (currentAudio === a) { releaseAudio(a); currentAudio = null; } };
+        a.onerror = () => { if (currentAudio === a) { releaseAudio(a); currentAudio = null; } };
+        currentAudio = a;
+        a.play().catch(() => playSynthEffect(item.synthEffect, vol));
+      } else {
+        playSynthEffect(item.synthEffect, vol);
+      }
+
+      if (item.showOnScreen !== false) {
+        stage.style.setProperty('--sb-color', item.color || '#00f0ff');
+        headerEl.textContent = `${item.icon || '🔊'} ${item.name || item.command}`;
+        metaEl.textContent = `${item.command || ''} • Activado por ${item.triggeredBy || 'Chat'}`;
+
+        imgEl.style.display = 'none';
+        imgEl.removeAttribute('src');
+        videoEl.style.display = 'none';
+        unloadVideo(videoEl);
+
+        if (item.mediaUrl) {
+          if (isVideoUrl(item.mediaUrl)) {
+            videoEl.src = item.mediaUrl;
+            videoEl.style.display = 'block';
+            videoEl.play().catch(() => {});
+          } else {
+            imgEl.src = item.mediaUrl;
+            imgEl.style.display = 'block';
+          }
+        }
+
+        stage.classList.add('active');
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          hideTimer = null;
+          stage.classList.remove('active');
+          unloadVideo(videoEl);
+        }, Number(item.durationMs || 4000));
+      }
+    });
+
+    window.companionBus.on('soundboard:stop', () => {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      releaseAudio(currentAudio);
+      currentAudio = null;
+      stage.classList.remove('active');
+      unloadVideo(videoEl);
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      releaseAudio(currentAudio);
+      unloadVideo(videoEl);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Combo Emotes</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #fountain-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .floating-emote {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+    }
+
+    #combo-hud {
+      position: absolute;
+      bottom: 28px;
+      left: 28px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 22px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(24, 9, 48, 0.92), rgba(12, 4, 26, 0.95));
+      border: 2px solid var(--neon-magenta);
+      box-shadow: var(--glow-magenta);
+      opacity: 0;
+      transform: scale(0.75) translateY(20px);
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #combo-hud.active {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    #combo-hud.bump {
+      transform: scale(1.14) rotate(-2deg);
+    }
+
+    #combo-img {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(255, 184, 0, 0.8));
+    }
+
+    .combo-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .combo-tier {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--neon-cyan);
+      text-shadow: var(--glow-cyan);
+    }
+
+    .combo-count {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--sunset-gold);
+      text-shadow: var(--glow-gold);
+    }
+
+    .combo-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #f3e8ff;
+    }
+  </style>
+</head>
+<body>
+  <div id="fountain-layer"></div>
+
+  <div id="combo-hud">
+    <img id="combo-img" alt="emote" />
+    <div class="combo-info">
+      <div id="combo-tier" class="combo-tier">SUPER COMBO</div>
+      <div id="combo-count" class="combo-count">5x</div>
+      <div id="combo-name" class="combo-name">catJAM</div>
+    </div>
+  </div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const fountain = document.getElementById('fountain-layer');
+    const hud = document.getElementById('combo-hud');
+    const imgEl = document.getElementById('combo-img');
+    const tierEl = document.getElementById('combo-tier');
+    const countEl = document.getElementById('combo-count');
+    const nameEl = document.getElementById('combo-name');
+
+    let hideTimer = null;
+    let bumpTimer = null;
+
+    function spawnFloatingEmotes(url, count = 4) {
+      const total = Math.min(count, 10);
+      for (let i = 0; i < total; i++) {
+        setTimeout(() => {
+          if (fountain.childElementCount >= 35) return;
+          const el = document.createElement('img');
+          el.className = 'floating-emote';
+          el.src = url;
+
+          const startX = 60 + Math.random() * Math.max(80, window.innerWidth - 140);
+          const startY = window.innerHeight - 30;
+          const driftX = (Math.random() - 0.5) * 160;
+          const riseY = -(180 + Math.random() * 190);
+          const rot = (Math.random() - 0.5) * 50;
+          const dur = 1600 + Math.random() * 900;
+
+          el.style.left = `${startX}px`;
+          el.style.top = `${startY}px`;
+          fountain.appendChild(el);
+
+          const cleanupTimer = setTimeout(() => el.remove(), dur + 250);
+          const anim = el.animate(
+            [
+              { transform: 'translate(0, 0) scale(0.5) rotate(0deg)', opacity: 0 },
+              { transform: `translate(${driftX * 0.4}px, ${riseY * 0.5}px) scale(1.15) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.3 },
+              { transform: `translate(${driftX}px, ${riseY}px) scale(0.85) rotate(${rot}deg)`, opacity: 0 }
+            ],
+            { duration: dur, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+          anim.onfinish = () => { clearTimeout(cleanupTimer); el.remove(); };
+        }, i * 95);
+      }
+    }
+
+    window.companionBus.on('emote:burst', (data) => {
+      if (data?.emoteUrl) {
+        spawnFloatingEmotes(data.emoteUrl, data.amount || 3);
+      }
+    });
+
+    window.companionBus.on('emote:combo', (data) => {
+      if (!data) return;
+      if (data.emoteUrl) {
+        imgEl.src = data.emoteUrl;
+        imgEl.style.display = '';
+      } else {
+        imgEl.removeAttribute('src');
+        imgEl.style.display = 'none';
+      }
+      tierEl.textContent = data.tier || 'COMBO';
+      countEl.textContent = `${data.count}x`;
+      nameEl.textContent = data.emoteName || '';
+
+      hud.classList.add('active', 'bump');
+      if (bumpTimer) clearTimeout(bumpTimer);
+      bumpTimer = setTimeout(() => { bumpTimer = null; hud.classList.remove('bump'); }, 220);
+
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        hideTimer = null;
+        hud.classList.remove('active');
+      }, 5000);
+    });
+  </script>
+</body>
+</html>

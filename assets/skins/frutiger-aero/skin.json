@@ -1,0 +1,86 @@
+{
+  "id": "frutiger-aero",
+  "name": "Frutiger Aero",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Cristal Aero Glass 2000s con 10 paletas vibrantes, nivel de desenfoque, reflejos glossy, ola cristalina, bokeh y esfera aqua.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 500,
+  "recommended_height": 158,
+  "tags": ["frutiger-aero", "glass", "aqua", "2000s"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Paleta Frutiger Aero",
+      "type": "select",
+      "default": "aqua",
+      "choices": [
+        { "value": "aqua", "label": "Vista Aqua" },
+        { "value": "emerald", "label": "Eco Verde" },
+        { "value": "aurora", "label": "Aurora Nocturna" },
+        { "value": "wii", "label": "Blanco Perla" },
+        { "value": "sunset-aero", "label": "Atardecer Coral" },
+        { "value": "sakura-glass", "label": "Cristal Sakura" },
+        { "value": "cyber-ice", "label": "Hielo Cian" },
+        { "value": "citrus-lime", "label": "Lima Fresca" },
+        { "value": "lavender-mist", "label": "Niebla Lavanda" },
+        { "value": "midnight-ocean", "label": "Océano Profundo" }
+      ]
+    },
+    {
+      "key": "glassBlur",
+      "label": "Desenfoque de cristal",
+      "type": "select",
+      "default": "normal",
+      "choices": [
+        { "value": "normal", "label": "Aero Estándar" },
+        { "value": "frosted", "label": "Esmerilado Intenso" },
+        { "value": "crystal-clear", "label": "Cristal Nítido" }
+      ]
+    },
+    {
+      "key": "floatingSparkles",
+      "label": "Animar destellos bokeh",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "bubbles",
+      "label": "Burbujas de fondo",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "glossSheen",
+      "label": "Reflejo de cristal superior",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "lensFlares",
+      "label": "Destellos bokeh / Lens flare",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "waterWave",
+      "label": "Ola de agua cristalina",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "aquaOrbCover",
+      "label": "Carátula burbuja esférica",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "auroraGlow",
+      "label": "Resplandor aurora animado",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}

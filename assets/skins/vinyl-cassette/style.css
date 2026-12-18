@@ -1,0 +1,392 @@
+/* NowBar Skin: Vinilo & Cassette (Analog Turntable & Hi-Fi) */
+.nb-widget[data-skin="vinyl-cassette"] {
+  --vc-bg-1: #241913;
+  --vc-bg-2: #17100c;
+  --vc-border: #8d6748;
+  --vc-accent: #f4a261;
+  --vc-accent-2: #7fb069;
+  --vc-text: #fbf3e8;
+  --vc-sub: #cfb69f;
+  --vc-track: #110b08;
+  --vc-label: #e76f51;
+  --vc-shadow: rgba(8, 4, 2, 0.58);
+  font-family: "Georgia", "Space Grotesk", "Segoe UI", serif;
+  padding: 8px;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="hifi"] {
+  --vc-bg-1: #2d3138;
+  --vc-bg-2: #1c1f24;
+  --vc-border: #9ba3b0;
+  --vc-accent: #ffb703;
+  --vc-accent-2: #4cc9f0;
+  --vc-text: #f3f5f8;
+  --vc-sub: #b4bcc8;
+  --vc-track: #121417;
+  --vc-label: #fb8500;
+  --vc-shadow: rgba(6, 8, 12, 0.52);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="midnight"] {
+  --vc-bg-1: #161b26;
+  --vc-bg-2: #0e121a;
+  --vc-border: #4e6388;
+  --vc-accent: #e9c46a;
+  --vc-accent-2: #64dfdf;
+  --vc-text: #edf2f8;
+  --vc-sub: #9fb2cc;
+  --vc-track: #080b10;
+  --vc-label: #e07a5f;
+  --vc-shadow: rgba(3, 6, 12, 0.62);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="matcha"] {
+  --vc-bg-1: #1d281f;
+  --vc-bg-2: #131b15;
+  --vc-border: #6c8c69;
+  --vc-accent: #dda15e;
+  --vc-accent-2: #a7c957;
+  --vc-text: #f2f6ee;
+  --vc-sub: #b9ccb4;
+  --vc-track: #0b110c;
+  --vc-label: #bc6c25;
+  --vc-shadow: rgba(5, 10, 6, 0.56);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="cherry-wood"] {
+  --vc-bg-1: #341819;
+  --vc-bg-2: #210e10;
+  --vc-border: #b5655b;
+  --vc-accent: #f4a261;
+  --vc-accent-2: #ffd166;
+  --vc-text: #fff3ef;
+  --vc-sub: #e0b3ad;
+  --vc-track: #140809;
+  --vc-label: #e63946;
+  --vc-shadow: rgba(14, 4, 5, 0.60);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="gold-brass"] {
+  --vc-bg-1: #292214;
+  --vc-bg-2: #19140b;
+  --vc-border: #d4af37;
+  --vc-accent: #f5cb5c;
+  --vc-accent-2: #84a98c;
+  --vc-text: #fffbe6;
+  --vc-sub: #d9c89e;
+  --vc-track: #0f0c06;
+  --vc-label: #c98a2c;
+  --vc-shadow: rgba(10, 8, 2, 0.62);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="neon-tape"] {
+  --vc-bg-1: #241434;
+  --vc-bg-2: #140a20;
+  --vc-border: #e056fd;
+  --vc-accent: #ffbe0b;
+  --vc-accent-2: #00f5d4;
+  --vc-text: #fdf4ff;
+  --vc-sub: #d8b4fe;
+  --vc-track: #0c0614;
+  --vc-label: #ff006e;
+  --vc-shadow: rgba(8, 2, 16, 0.62);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="cream-radio"] {
+  --vc-bg-1: #f5ebd8;
+  --vc-bg-2: #e7d6ba;
+  --vc-border: #a67c52;
+  --vc-accent: #c8553d;
+  --vc-accent-2: #4a7c59;
+  --vc-text: #2c1e16;
+  --vc-sub: #6b4e3d;
+  --vc-track: #ccb695;
+  --vc-label: #c8553d;
+  --vc-shadow: rgba(68, 46, 28, 0.25);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="espresso"] {
+  --vc-bg-1: #1e1612;
+  --vc-bg-2: #120d0a;
+  --vc-border: #7f5539;
+  --vc-accent: #ddb892;
+  --vc-accent-2: #b08968;
+  --vc-text: #ede0d4;
+  --vc-sub: #b08968;
+  --vc-track: #0a0705;
+  --vc-label: #9c6644;
+  --vc-shadow: rgba(5, 3, 2, 0.66);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-palette="ocean-lofi"] {
+  --vc-bg-1: #152834;
+  --vc-bg-2: #0d1a22;
+  --vc-border: #4ea8de;
+  --vc-accent: #80ffdb;
+  --vc-accent-2: #64dfdf;
+  --vc-text: #f0fbff;
+  --vc-sub: #9bd1e8;
+  --vc-track: #081016;
+  --vc-label: #48bfe3;
+  --vc-shadow: rgba(4, 10, 16, 0.60);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-warmvignette="true"] .nb-card {
+  box-shadow:
+    inset 0 0 38px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 240, 220, 0.18),
+    0 12px 28px var(--vc-shadow);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-card {
+  position: relative;
+  border-radius: 14px;
+  padding: 13px 16px;
+  gap: 16px;
+  background: linear-gradient(155deg, var(--vc-bg-1) 0%, var(--vc-bg-2) 100%);
+  border: 2px solid var(--vc-border);
+  outline: 1px solid rgba(255, 232, 200, 0.12);
+  outline-offset: -6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.18),
+    0 12px 28px var(--vc-shadow);
+}
+
+/* Warm analog tape grain */
+.nb-widget[data-skin="vinyl-cassette"][data-opt-warmgrain="true"] .nb-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 225, 185, 0.022) 0px, rgba(255, 225, 185, 0.022) 1px, transparent 1px, transparent 4px),
+    radial-gradient(rgba(255, 230, 195, 0.06) 1px, transparent 0);
+  background-size: auto, 6px 6px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Sleeve + protruding Vinyl Disc */
+.nb-widget[data-skin="vinyl-cassette"] .nb-artwork-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 6px;
+  overflow: visible;
+  background: var(--vc-track);
+  z-index: 2;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-spinningvinyl="true"] .nb-artwork-wrap {
+  margin-right: 28px;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-artwork-img,
+.nb-widget[data-skin="vinyl-cassette"] .nb-artwork-fallback {
+  position: relative;
+  z-index: 2;
+  border-radius: 6px;
+  border: 2px solid var(--vc-border);
+  box-shadow: 0 5px 14px var(--vc-shadow);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-artwork-fallback {
+  position: absolute;
+  inset: 0;
+  background: var(--vc-bg-1);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-artwork-overlay {
+  z-index: 3;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(255, 240, 220, 0.14) 0%, transparent 45%);
+}
+
+/* Spinning Vinyl Record behind sleeve */
+.nb-widget[data-skin="vinyl-cassette"] .orn-vinyl-disc {
+  position: absolute;
+  top: 4px;
+  right: -28px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  z-index: 0;
+  background:
+    radial-gradient(circle, #18181b 0 4px, var(--vc-label) 4px 16px, #111114 16px 18px, transparent 18px),
+    repeating-radial-gradient(circle, #17171a 0px, #17171a 2px, #27272d 2px, #1a1a1f 4px);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .orn-vinyl-disc::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, rgba(255, 255, 255, 0.16), transparent 22%, transparent 50%, rgba(255, 255, 255, 0.12) 66%, transparent 84%);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-state="playing"] .orn-vinyl-disc {
+  animation: vc-vinyl-rotate 4.5s linear infinite;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-spinningvinyl="false"] .orn-vinyl-disc {
+  display: none;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-vinylcolor="gold-disc"] .orn-vinyl-disc {
+  background:
+    radial-gradient(circle, #18181b 0 4px, var(--vc-label) 4px 16px, #7a5c14 16px 18px, transparent 18px),
+    repeating-radial-gradient(circle, #d4af37 0px, #d4af37 2px, #b8860b 2px, #e6c24c 4px);
+}
+.nb-widget[data-skin="vinyl-cassette"][data-opt-vinylcolor="translucent-red"] .orn-vinyl-disc {
+  background:
+    radial-gradient(circle, #18181b 0 4px, #fbbf24 4px 16px, #5b0916 16px 18px, transparent 18px),
+    repeating-radial-gradient(circle, rgba(190, 18, 60, 0.88) 0px, rgba(190, 18, 60, 0.88) 2px, rgba(225, 29, 72, 0.82) 2px, rgba(159, 18, 57, 0.9) 4px);
+}
+.nb-widget[data-skin="vinyl-cassette"][data-opt-vinylcolor="picture-glow"] .orn-vinyl-disc {
+  background:
+    radial-gradient(circle, #18181b 0 4px, var(--vc-accent) 4px 16px, #0f172a 16px 18px, transparent 18px),
+    repeating-radial-gradient(circle, var(--vc-accent-2) 0px, var(--vc-accent-2) 2px, #1e293b 2px, var(--vc-accent) 4px);
+  box-shadow: 0 0 14px var(--vc-accent-2);
+}
+
+@keyframes vc-vinyl-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Turntable Tonearm */
+.nb-widget[data-skin="vinyl-cassette"] .orn-tonearm {
+  position: absolute;
+  top: -4px;
+  right: -34px;
+  width: 24px;
+  height: 54px;
+  z-index: 4;
+  transform-origin: 18px 6px;
+  transform: rotate(-18deg);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.nb-widget[data-skin="vinyl-cassette"][data-state="playing"] .orn-tonearm {
+  transform: rotate(12deg);
+}
+.nb-widget[data-skin="vinyl-cassette"][data-opt-tonearm="false"] .orn-tonearm {
+  display: none;
+}
+
+/* Status LED dot */
+.nb-widget[data-skin="vinyl-cassette"] .nb-status-dot {
+  right: 6px;
+  bottom: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  z-index: 4;
+  background: var(--vc-accent-2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 8px var(--vc-accent-2);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-state="paused"] .nb-status-dot {
+  background: var(--vc-accent);
+  box-shadow: 0 0 8px var(--vc-accent);
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-state="stopped"] .nb-status-dot {
+  background: #6b635c;
+  box-shadow: none;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-ledglow="false"] .nb-status-dot {
+  box-shadow: none;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-body {
+  position: relative;
+  z-index: 2;
+  gap: 4px;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-source-badge {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--vc-track);
+  background: var(--vc-accent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-status-label {
+  font-family: "Consolas", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--vc-accent-2);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-visualizer {
+  height: 15px;
+  gap: 3px;
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-showequalizer="false"] .nb-visualizer {
+  display: none;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-visualizer span {
+  width: 3.5px;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--vc-accent-2) 0%, var(--vc-accent) 68%, var(--vc-label) 100%);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--vc-text);
+  line-height: 1.22;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-artist {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vc-accent);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-album {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 11px;
+  color: var(--vc-sub);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-progress-section {
+  margin-top: 4px;
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--vc-track);
+  border: 1px solid rgba(255, 225, 190, 0.22);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-progress-fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--vc-accent-2), var(--vc-accent));
+}
+
+.nb-widget[data-skin="vinyl-cassette"][data-opt-ledglow="true"] .nb-progress-fill {
+  box-shadow: 0 0 8px rgba(244, 162, 97, 0.48);
+}
+
+.nb-widget[data-skin="vinyl-cassette"] .nb-time-row {
+  font-family: "Consolas", monospace;
+  font-size: 10.5px;
+  color: var(--vc-sub);
+}

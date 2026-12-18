@@ -1,0 +1,363 @@
+/* NowBar Skin: Cyber Sakura HUD (Soft Anime / Mecha HUD) */
+.nb-widget[data-skin="cyber-sakura"] {
+  --cs-bg-1: rgba(31, 20, 38, 0.94);
+  --cs-bg-2: rgba(19, 14, 29, 0.95);
+  --cs-border: #f4a6c2;
+  --cs-accent: #ff8fb8;
+  --cs-accent-2: #7ce8ff;
+  --cs-petal: #ffb7d5;
+  --cs-text: #fdf4f9;
+  --cs-sub: #d7bed0;
+  --cs-track: rgba(255, 255, 255, 0.12);
+  --cs-shadow: rgba(10, 4, 16, 0.56);
+  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  padding: 8px;
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="pastel-bloom"] {
+  --cs-bg-1: rgba(255, 245, 250, 0.94);
+  --cs-bg-2: rgba(252, 232, 243, 0.94);
+  --cs-border: #ec4899;
+  --cs-accent: #db2777;
+  --cs-accent-2: #0ea5e9;
+  --cs-petal: #f472b6;
+  --cs-text: #331325;
+  --cs-sub: #7a4262;
+  --cs-track: rgba(219, 39, 119, 0.16);
+  --cs-shadow: rgba(131, 24, 67, 0.20);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="mecha-cyan"] {
+  --cs-bg-1: rgba(16, 26, 44, 0.94);
+  --cs-bg-2: rgba(11, 17, 30, 0.95);
+  --cs-border: #5ce1e6;
+  --cs-accent: #5ce1e6;
+  --cs-accent-2: #f4a6c2;
+  --cs-petal: #bae6fd;
+  --cs-text: #eef9ff;
+  --cs-sub: #a5c4d4;
+  --cs-track: rgba(92, 225, 230, 0.14);
+  --cs-shadow: rgba(4, 10, 22, 0.56);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="kitsune-gold"] {
+  --cs-bg-1: rgba(32, 18, 22, 0.95);
+  --cs-bg-2: rgba(20, 11, 14, 0.96);
+  --cs-border: #fbbf24;
+  --cs-accent: #f87171;
+  --cs-accent-2: #fbbf24;
+  --cs-petal: #fda4af;
+  --cs-text: #fff7ed;
+  --cs-sub: #e7c6b8;
+  --cs-track: rgba(251, 191, 36, 0.14);
+  --cs-shadow: rgba(14, 4, 6, 0.58);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="evangelion"] {
+  --cs-bg-1: rgba(27, 16, 46, 0.95);
+  --cs-bg-2: rgba(15, 9, 28, 0.96);
+  --cs-border: #84cc16;
+  --cs-accent: #a855f7;
+  --cs-accent-2: #a3e635;
+  --cs-petal: #d9f99d;
+  --cs-text: #f7fee7;
+  --cs-sub: #d8b4fe;
+  --cs-track: rgba(163, 230, 53, 0.16);
+  --cs-shadow: rgba(10, 4, 22, 0.62);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="tokyo-neon"] {
+  --cs-bg-1: rgba(19, 13, 36, 0.95);
+  --cs-bg-2: rgba(9, 16, 32, 0.96);
+  --cs-border: #f43f5e;
+  --cs-accent: #fb7185;
+  --cs-accent-2: #22d3ee;
+  --cs-petal: #fda4af;
+  --cs-text: #fff1f2;
+  --cs-sub: #bae6fd;
+  --cs-track: rgba(34, 211, 238, 0.14);
+  --cs-shadow: rgba(6, 6, 20, 0.62);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="matcha-zen"] {
+  --cs-bg-1: rgba(20, 32, 26, 0.95);
+  --cs-bg-2: rgba(13, 21, 17, 0.96);
+  --cs-border: #86efac;
+  --cs-accent: #f9a8d4;
+  --cs-accent-2: #6ee7b7;
+  --cs-petal: #fbcfe8;
+  --cs-text: #f0fdf4;
+  --cs-sub: #bbf7d0;
+  --cs-track: rgba(134, 239, 172, 0.14);
+  --cs-shadow: rgba(5, 14, 9, 0.56);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="moonlight-violet"] {
+  --cs-bg-1: rgba(24, 19, 44, 0.95);
+  --cs-bg-2: rgba(14, 11, 28, 0.96);
+  --cs-border: #c4b5fd;
+  --cs-accent: #c084fc;
+  --cs-accent-2: #fde047;
+  --cs-petal: #e9d5ff;
+  --cs-text: #faf5ff;
+  --cs-sub: #ddd6fe;
+  --cs-track: rgba(192, 132, 252, 0.16);
+  --cs-shadow: rgba(10, 6, 22, 0.60);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="crimson-oni"] {
+  --cs-bg-1: rgba(34, 12, 16, 0.95);
+  --cs-bg-2: rgba(18, 6, 9, 0.97);
+  --cs-border: #fb7185;
+  --cs-accent: #f43f5e;
+  --cs-accent-2: #facc15;
+  --cs-petal: #fda4af;
+  --cs-text: #fff1f2;
+  --cs-sub: #fecdd3;
+  --cs-track: rgba(244, 63, 94, 0.16);
+  --cs-shadow: rgba(16, 3, 6, 0.64);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-palette="ice-shrine"] {
+  --cs-bg-1: rgba(235, 248, 255, 0.94);
+  --cs-bg-2: rgba(214, 238, 252, 0.94);
+  --cs-border: #38bdf8;
+  --cs-accent: #0284c7;
+  --cs-accent-2: #ec4899;
+  --cs-petal: #7dd3fc;
+  --cs-text: #0c2a42;
+  --cs-sub: #25587a;
+  --cs-track: rgba(2, 132, 199, 0.16);
+  --cs-shadow: rgba(12, 42, 66, 0.22);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-card {
+  position: relative;
+  border-radius: 16px 4px 16px 4px;
+  padding: 13px 16px;
+  gap: 15px;
+  background: linear-gradient(145deg, var(--cs-bg-1) 0%, var(--cs-bg-2) 100%);
+  border: 1.5px solid var(--cs-border);
+  box-shadow:
+    inset 0 0 18px rgba(244, 166, 194, 0.10),
+    0 12px 28px var(--cs-shadow);
+}
+
+/* Ornaments container */
+.nb-widget[data-skin="cyber-sakura"] .nb-ornaments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 15px 3px 15px 3px;
+}
+
+/* Tactical HUD Brackets & Telemetry Lines */
+.nb-widget[data-skin="cyber-sakura"] .orn-hud span {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--cs-accent-2);
+  opacity: 0.78;
+}
+.nb-widget[data-skin="cyber-sakura"] .orn-hud .h-tl { top: 6px; left: 6px; border-right: 0; border-bottom: 0; }
+.nb-widget[data-skin="cyber-sakura"] .orn-hud .h-tr { top: 6px; right: 6px; border-left: 0; border-bottom: 0; }
+.nb-widget[data-skin="cyber-sakura"] .orn-hud .h-bl { bottom: 6px; left: 6px; border-right: 0; border-top: 0; }
+.nb-widget[data-skin="cyber-sakura"] .orn-hud .h-br { bottom: 6px; right: 6px; border-left: 0; border-top: 0; }
+.nb-widget[data-skin="cyber-sakura"] .orn-hud::after {
+  content: "SYS // AUDIO";
+  position: absolute;
+  bottom: 5px;
+  left: 26px;
+  font-family: "Consolas", monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cs-accent-2);
+  opacity: 0.55;
+}
+.nb-widget[data-skin="cyber-sakura"][data-opt-hudframe="false"] .orn-hud {
+  display: none;
+}
+
+/* Japanese Watermark */
+.nb-widget[data-skin="cyber-sakura"] .orn-jp {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cs-accent);
+  opacity: 0.14;
+  user-select: none;
+}
+.nb-widget[data-skin="cyber-sakura"][data-opt-jpwatermark="false"] .orn-jp {
+  display: none;
+}
+
+/* Falling Sakura Petals */
+.nb-widget[data-skin="cyber-sakura"] .orn-petals span {
+  position: absolute;
+  top: -12px;
+  width: 10px;
+  height: 7px;
+  background: var(--cs-petal);
+  border-radius: 90% 10% 90% 10%;
+  opacity: 0;
+  animation: cs-petal-fall 6s linear infinite;
+}
+.nb-widget[data-skin="cyber-sakura"] .orn-petals .p1 { left: 28%; animation-delay: 0s; animation-duration: 5.5s; }
+.nb-widget[data-skin="cyber-sakura"] .orn-petals .p2 { left: 52%; animation-delay: 1.4s; animation-duration: 6.8s; width: 8px; height: 6px; }
+.nb-widget[data-skin="cyber-sakura"] .orn-petals .p3 { left: 71%; animation-delay: 2.8s; animation-duration: 5.8s; }
+.nb-widget[data-skin="cyber-sakura"] .orn-petals .p4 { left: 84%; animation-delay: 0.7s; animation-duration: 7.2s; width: 9px; height: 6px; }
+.nb-widget[data-skin="cyber-sakura"] .orn-petals .p5 { left: 93%; animation-delay: 3.6s; animation-duration: 6.2s; width: 7px; height: 5px; }
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-sakurapetals="false"] .orn-petals {
+  display: none;
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-petaldensity="intense"] .orn-petals span {
+  animation-duration: 3.4s !important;
+  opacity: 0.85;
+}
+.nb-widget[data-skin="cyber-sakura"][data-opt-petaldensity="gentle"] .orn-petals span {
+  animation-duration: 9.5s !important;
+}
+
+/* Optional Tactical HUD Scanbeam */
+.nb-widget[data-skin="cyber-sakura"][data-opt-hudscanbeam="true"] .nb-ornaments::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 28%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cs-accent-2) 18%, transparent), transparent);
+  animation: cs-hud-scan 3.8s linear infinite;
+  pointer-events: none;
+}
+@keyframes cs-hud-scan {
+  0% { left: -32%; }
+  100% { left: 112%; }
+}
+
+@keyframes cs-petal-fall {
+  0% { transform: translate(0, -10px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.72; }
+  85% { opacity: 0.65; }
+  100% { transform: translate(-36px, 165px) rotate(220deg); opacity: 0; }
+}
+
+/* Artwork & Pulse Ring */
+.nb-widget[data-skin="cyber-sakura"] .nb-artwork-wrap {
+  width: 98px;
+  height: 98px;
+  border-radius: 14px 4px 14px 4px;
+  border: 2px solid var(--cs-accent);
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 6px 16px var(--cs-shadow);
+  z-index: 2;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-status-dot {
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cs-accent-2);
+  box-shadow: 0 0 8px var(--cs-accent-2);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-state="paused"] .nb-status-dot {
+  background: var(--cs-accent);
+  box-shadow: 0 0 8px var(--cs-accent);
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-state="stopped"] .nb-status-dot {
+  background: #71717a;
+  box-shadow: none;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-body {
+  position: relative;
+  z-index: 2;
+  gap: 4px;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-source-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #160c1d;
+  background: linear-gradient(90deg, var(--cs-accent), var(--cs-accent-2));
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-status-label {
+  font-family: "Consolas", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cs-accent-2);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-visualizer {
+  height: 15px;
+  gap: 3px;
+}
+
+.nb-widget[data-skin="cyber-sakura"][data-opt-showequalizer="false"] .nb-visualizer {
+  display: none;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-visualizer span {
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to top, var(--cs-accent), var(--cs-accent-2));
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--cs-text);
+  line-height: 1.22;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-artist {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cs-accent);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-album {
+  font-size: 11px;
+  color: var(--cs-sub);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-progress-section {
+  margin-top: 4px;
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--cs-track);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-progress-fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cs-accent), var(--cs-accent-2));
+  box-shadow: 0 0 8px rgba(244, 166, 194, 0.45);
+}
+
+.nb-widget[data-skin="cyber-sakura"] .nb-time-row {
+  font-family: "Consolas", monospace;
+  font-size: 10.5px;
+  color: var(--cs-sub);
+}

@@ -1,0 +1,68 @@
+{
+  "id": "cyber-sakura",
+  "name": "Cyber Sakura HUD",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Estética anime/cyberpunk con 10 paletas tematicas, densidad de pétalos configurable, haz HUD escáner, aro de pulso y marca japonesa.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 520,
+  "recommended_height": 164,
+  "tags": ["anime", "sakura", "cyber", "hud"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Paleta Cyber Sakura",
+      "type": "select",
+      "default": "sakura-night",
+      "choices": [
+        { "value": "sakura-night", "label": "Sakura Nocturno" },
+        { "value": "pastel-bloom", "label": "Sakura Pastel Claro" },
+        { "value": "mecha-cyan", "label": "Mecha Cian" },
+        { "value": "kitsune-gold", "label": "Kitsune Dorado" },
+        { "value": "evangelion", "label": "Unidad 01 (Violeta/Verde)" },
+        { "value": "tokyo-neon", "label": "Tokio Neón Nocturno" },
+        { "value": "matcha-zen", "label": "Jardín Matcha Zen" },
+        { "value": "moonlight-violet", "label": "Luz de Luna Violeta" },
+        { "value": "crimson-oni", "label": "Oni Carmesí" },
+        { "value": "ice-shrine", "label": "Santuario de Hielo" }
+      ]
+    },
+    {
+      "key": "petalDensity",
+      "label": "Cantidad de pétalos",
+      "type": "select",
+      "default": "normal",
+      "choices": [
+        { "value": "normal", "label": "Normal" },
+        { "value": "intense", "label": "Intensa (Lluvia rápida)" },
+        { "value": "gentle", "label": "Suave y lenta" }
+      ]
+    },
+    {
+      "key": "hudScanbeam",
+      "label": "Haz escáner táctico HUD",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "sakuraPetals",
+      "label": "Pétalos de sakura cayendo",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "hudFrame",
+      "label": "Marco táctico HUD",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "jpWatermark",
+      "label": "Marca decorativa 音楽 / ♪",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}
