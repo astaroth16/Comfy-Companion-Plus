@@ -1,4 +1,11 @@
-# ComfyGamers Companion v3.2.0-alpha.1 (Multiplataforma: Twitch + Kick + YouTube)
+<div align="center">
+  <img src="assets/app_icon.png" alt="Comfy Companion Plus Icon" width="96" height="96" />
+  <h1>Comfy Companion Plus <code>v3.2.0-alpha.1</code></h1>
+  <p><strong>Estudio local multiplataforma en un solo ejecutable para Twitch, Kick y YouTube Live</strong></p>
+  <p>
+    <a href="https://github.com/astaroth16/Comfy-Companion-Plus/releases"><strong>Descargar Release para Windows (Portable .zip / .exe)</strong></a>
+  </p>
+</div>
 
 Aplicación **100% local, portable y autónoma** escrita en Rust que unifica en un solo ejecutable sin dependencias externas:
 
@@ -14,11 +21,30 @@ Aplicación **100% local, portable y autónoma** escrita en Rust que unifica en 
 - **Comunidad & Juegos unificados**: **Ruleta personalizable** (canjes Twitch/Kick o `!ruleta`), **Lotería / Sorteo** (`!participar` desde todas las plataformas con etiquetas `[TW]`/`[KICK]`/`[YT]`), **Combos de emotes, Top Palabras y contadores clave**, y moneda local (`ComfyCoins`) compartida.
 - **Dashboard personalizable**: 4 skins de interfaz (`Pixel Art`, `Minimalista`, `Frutiger Aero`, `Retrowave`) × 12 paletas de color y zona de configuración privada separada.
 
+## Capturas de Pantalla (Demostración)
+
+### Widgets OBS en Vivo (Chat Multicanal, Alertas, NowBar, Ruleta, Sorteo y Contadores)
+![Widgets OBS en Vivo](docs/screenshots/widgets-showcase.png)
+
+### Panel de Control en Vivo & OBS
+![Control en Vivo y OBS](docs/screenshots/dashboard-live.png)
+
+### Editor de Alertas y Overlays
+![Editor de Alertas y Overlays](docs/screenshots/dashboard-editor.png)
+
+### Comunidad & Juegos (Ruleta y Sorteo Multiplataforma)
+![Comunidad y Juegos](docs/screenshots/dashboard-community.png)
+
+### Configuración Privada (OBS + Twitch + Kick + YouTube)
+![Configuración Privada](docs/screenshots/dashboard-settings.png)
+
+> *Nota: las capturas fueron generadas con datos locales de demostración para mostrar la interfaz y los widgets en funcionamiento.*
+
 ## Cómo usar la versión portable (Windows)
 
-1. Descargá el `.zip` desde **GitHub Releases** (o compilá esta rama alfa `alpha/multiplatform-kick-youtube`) y descomprimilo en una carpeta.
-2. Ejecutá `comfy-companion.exe` (o `Iniciar_ComfyCompanion.bat`).
-3. Se abrirá el **Panel de Control** en `http://127.0.0.1:3800` y quedará un icono en la bandeja del sistema junto al reloj de Windows.
+1. Descargá `ComfyCompanionPlus-v3.2.0-alpha.1-Windows-Portable.zip` (o el ejecutable `comfy-companion.exe`) desde [**GitHub Releases**](https://github.com/astaroth16/Comfy-Companion-Plus/releases) y descomprimilo en una carpeta.
+2. Ejecutá `comfy-companion.exe`.
+3. Se abrirá el **Panel de Control** en `http://127.0.0.1:3800` y quedará el icono de **Comfy Companion Plus** en la bandeja del sistema junto al reloj de Windows.
 
 ## URLs para Fuentes de Navegador en OBS
 

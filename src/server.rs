@@ -42,6 +42,8 @@ const WIDGET_CUSTOM_OVERLAY_HTML: &str = include_str!("../public/widgets/custom-
 const WIDGET_WHEEL_HTML: &str = include_str!("../public/widgets/wheel.html");
 const WIDGET_GIVEAWAY_HTML: &str = include_str!("../public/widgets/giveaway.html");
 const WIDGET_CHAT_STATS_HTML: &str = include_str!("../public/widgets/chat-stats.html");
+const APP_ICON_ICO: &[u8] = include_bytes!("../assets/app_icon.ico");
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/app_icon.png");
 
 const FALLBACK_ARTWORK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <rect width="200" height="200" rx="20" fill="#171923"/>
@@ -278,6 +280,26 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
                 "text/html; charset=utf-8",
                 DASHBOARD_HTML.as_bytes(),
                 &[("Cache-Control", "no-store")],
+            );
+        }
+        ("GET", "/favicon.ico") => {
+            let _ = send_response(
+                &mut stream,
+                200,
+                "OK",
+                "image/x-icon",
+                APP_ICON_ICO,
+                &[("Cache-Control", "public, max-age=86400")],
+            );
+        }
+        ("GET", "/assets/app_icon.png") | ("GET", "/app_icon.png") => {
+            let _ = send_response(
+                &mut stream,
+                200,
+                "OK",
+                "image/png",
+                APP_ICON_PNG,
+                &[("Cache-Control", "public, max-age=86400")],
             );
         }
         ("GET", "/shared/theme.css") => {

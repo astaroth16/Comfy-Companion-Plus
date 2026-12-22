@@ -21,10 +21,11 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
     DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, HICON, HMENU,
-    ICONINFO, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, PostMessageW,
-    PostQuitMessage, RegisterClassW, SetForegroundWindow, SW_SHOWNORMAL, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE, WM_COMMAND, WM_DESTROY,
-    WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    ICONINFO, IMAGE_ICON, LoadImageW, LR_DEFAULTCOLOR, MF_CHECKED, MF_POPUP, MF_SEPARATOR,
+    MF_STRING, MF_UNCHECKED, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
+    SetForegroundWindow, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TrackPopupMenu,
+    TranslateMessage, WINDOW_EX_STYLE, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_NULL,
+    WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
 
 const WM_TRAY_ICON: u32 = WM_USER + 1;
@@ -111,7 +112,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class_name,
-            w!("ComfyGamers Companion"),
+            w!("Comfy Companion Plus"),
             WS_OVERLAPPEDWINDOW,
             0,
             0,
@@ -127,7 +128,18 @@ pub fn run_tray_loop(state: Arc<AppState>) {
             return;
         }
 
-        let hicon = create_synth_icon();
+        let hicon = LoadImageW(
+            hinstance,
+            PCWSTR(1 as *const u16),
+            IMAGE_ICON,
+            32,
+            32,
+            LR_DEFAULTCOLOR,
+        )
+        .ok()
+        .filter(|h| h.0 != 0)
+        .map(|h| HICON(h.0))
+        .unwrap_or_else(|| create_synth_icon());
 
         let mut nid = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
@@ -140,7 +152,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         };
 
         let tip = format!(
-            "ComfyGamers Companion v3.0 (127.0.0.1:{})",
+            "Comfy Companion Plus v3.2.0-alpha.1 (127.0.0.1:{})",
             state.bound_port()
         );
         let tip_u16: Vec<u16> = tip.encode_utf16().take(127).collect();
