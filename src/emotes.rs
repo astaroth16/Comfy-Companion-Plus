@@ -61,18 +61,35 @@ impl EmoteEngine {
         std::thread::Builder::new()
             .name("emotes-loader".to_string())
             .spawn(move || {
-                let channel_id = state
-                    .companion_snapshot()
+                let comp = state.companion_snapshot();
+                let channel_id = comp
                     .get("channelId")
                     .and_then(|v| v.as_str())
                     .unwrap_or("27358087")
                     .to_string();
-                engine.load_all(&channel_id, &state);
+                let kick_uid = comp
+                    .pointer("/kickConfig/broadcasterUserId")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| {
+                        comp.pointer("/kickAuth/userId")
+                            .and_then(|v| v.as_str())
+                            .filter(|s| !s.trim().is_empty())
+                    })
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                engine.load_all_with_kick(&channel_id, &kick_uid, &state);
             })
             .ok();
     }
 
+    #[allow(dead_code)]
     pub fn load_all(self: &Arc<Self>, channel_id: &str, state: &AppState) {
+        self.load_all_with_kick(channel_id, "", state);
+    }
+
+    pub fn load_all_with_kick(self: &Arc<Self>, channel_id: &str, kick_user_id: &str, state: &AppState) {
         if let Ok(mut c) = self.counts.lock() {
             *c = (0, 0, 0);
         }
@@ -82,6 +99,7 @@ impl EmoteEngine {
         });
 
         let ch_7tv = channel_id.to_string();
+        let kick_7tv = kick_user_id.trim().to_string();
         let h1 = std::thread::spawn(move || {
             let mut list = Vec::new();
             let mut c = 0usize;
@@ -90,13 +108,26 @@ impl EmoteEngine {
                     c += collect_7tv_list(arr, &mut list);
                 }
             }
-            if let Some(v) = fetch_json(&format!("https://7tv.io/v3/users/twitch/{ch_7tv}")) {
-                if let Some(arr) = v
-                    .get("emote_set")
-                    .and_then(|s| s.get("emotes"))
-                    .and_then(|e| e.as_array())
-                {
-                    c += collect_7tv_list(arr, &mut list);
+            if !ch_7tv.is_empty() {
+                if let Some(v) = fetch_json(&format!("https://7tv.io/v3/users/twitch/{ch_7tv}")) {
+                    if let Some(arr) = v
+                        .get("emote_set")
+                        .and_then(|s| s.get("emotes"))
+                        .and_then(|e| e.as_array())
+                    {
+                        c += collect_7tv_list(arr, &mut list);
+                    }
+                }
+            }
+            if !kick_7tv.is_empty() {
+                if let Some(v) = fetch_json(&format!("https://7tv.io/v3/users/kick/{kick_7tv}")) {
+                    if let Some(arr) = v
+                        .get("emote_set")
+                        .and_then(|s| s.get("emotes"))
+                        .and_then(|e| e.as_array())
+                    {
+                        c += collect_7tv_list(arr, &mut list);
+                    }
                 }
             }
             (c, list)
@@ -111,14 +142,16 @@ impl EmoteEngine {
                     c += collect_bttv_list(arr, &mut list);
                 }
             }
-            if let Some(v) = fetch_json(&format!(
-                "https://api.betterttv.net/3/cached/users/twitch/{ch_bttv}"
-            )) {
-                if let Some(arr) = v.get("channelEmotes").and_then(|e| e.as_array()) {
-                    c += collect_bttv_list(arr, &mut list);
-                }
-                if let Some(arr) = v.get("sharedEmotes").and_then(|e| e.as_array()) {
-                    c += collect_bttv_list(arr, &mut list);
+            if !ch_bttv.is_empty() {
+                if let Some(v) = fetch_json(&format!(
+                    "https://api.betterttv.net/3/cached/users/twitch/{ch_bttv}"
+                )) {
+                    if let Some(arr) = v.get("channelEmotes").and_then(|e| e.as_array()) {
+                        c += collect_bttv_list(arr, &mut list);
+                    }
+                    if let Some(arr) = v.get("sharedEmotes").and_then(|e| e.as_array()) {
+                        c += collect_bttv_list(arr, &mut list);
+                    }
                 }
             }
             (c, list)
@@ -131,10 +164,12 @@ impl EmoteEngine {
             if let Some(v) = fetch_json("https://api.frankerfacez.com/v1/set/global") {
                 c += collect_ffz_sets(&v, &mut list);
             }
-            if let Some(v) = fetch_json(&format!(
-                "https://api.frankerfacez.com/v1/room/id/{ch_ffz}"
-            )) {
-                c += collect_ffz_sets(&v, &mut list);
+            if !ch_ffz.is_empty() {
+                if let Some(v) = fetch_json(&format!(
+                    "https://api.frankerfacez.com/v1/room/id/{ch_ffz}"
+                )) {
+                    c += collect_ffz_sets(&v, &mut list);
+                }
             }
             (c, list)
         });
@@ -279,6 +314,169 @@ impl EmoteEngine {
                 tokenize_plain_span(tail, &mut pending_text, &mut tokens, &mut used_emotes);
             }
         }
+        drop(third_party);
+        flush_text(&mut pending_text, &mut tokens);
+
+        if !used_emotes.is_empty() {
+            self.process_combos(&used_emotes, state);
+        }
+
+        tokens
+    }
+
+    pub fn tokenize_kick(&self, text: &str, state: &AppState) -> Vec<Value> {
+        let mut tokens: Vec<Value> = Vec::new();
+        let mut used_emotes: Vec<EmoteDef> = Vec::new();
+        let mut pending_text = String::new();
+        let third_party = self.emotes.read().ok();
+
+        let mut rest = text;
+        while let Some(start) = rest.find("[emote:") {
+            if start > 0 {
+                tokenize_plain_span(
+                    &rest[..start],
+                    third_party.as_deref(),
+                    &mut pending_text,
+                    &mut tokens,
+                    &mut used_emotes,
+                );
+            }
+            let after = &rest[start + 7..];
+            if let Some(end) = after.find(']') {
+                let inner = &after[..end];
+                if let Some((id_str, name)) = inner.split_once(':') {
+                    let clean_id = id_str.trim();
+                    let clean_name = name.trim();
+                    if !clean_id.is_empty()
+                        && clean_id.chars().all(|c| c.is_ascii_digit())
+                        && !clean_name.is_empty()
+                    {
+                        let em = EmoteDef {
+                            name: clean_name.to_string(),
+                            provider: "kick".to_string(),
+                            url: format!("https://files.kick.com/emotes/{clean_id}/fullsize"),
+                        };
+                        flush_text(&mut pending_text, &mut tokens);
+                        tokens.push(json!({
+                            "type": "emote",
+                            "name": em.name,
+                            "provider": em.provider,
+                            "url": em.url
+                        }));
+                        used_emotes.push(em);
+                        rest = &after[end + 1..];
+                        continue;
+                    }
+                }
+            }
+            pending_text.push_str("[emote:");
+            rest = after;
+        }
+        if !rest.is_empty() {
+            tokenize_plain_span(
+                rest,
+                third_party.as_deref(),
+                &mut pending_text,
+                &mut tokens,
+                &mut used_emotes,
+            );
+        }
+        drop(third_party);
+        flush_text(&mut pending_text, &mut tokens);
+
+        if !used_emotes.is_empty() {
+            self.process_combos(&used_emotes, state);
+        }
+
+        tokens
+    }
+
+    pub fn tokenize_youtube_runs(
+        &self,
+        runs: &[Value],
+        fallback_text: &str,
+        state: &AppState,
+    ) -> Vec<Value> {
+        let mut tokens: Vec<Value> = Vec::new();
+        let mut used_emotes: Vec<EmoteDef> = Vec::new();
+        let mut pending_text = String::new();
+        let third_party = self.emotes.read().ok();
+
+        if runs.is_empty() {
+            tokenize_plain_span(
+                fallback_text,
+                third_party.as_deref(),
+                &mut pending_text,
+                &mut tokens,
+                &mut used_emotes,
+            );
+        } else {
+            for run in runs {
+                if let Some(txt) = run.get("text").and_then(|v| v.as_str()) {
+                    tokenize_plain_span(
+                        txt,
+                        third_party.as_deref(),
+                        &mut pending_text,
+                        &mut tokens,
+                        &mut used_emotes,
+                    );
+                } else if let Some(emoji) = run.get("emoji") {
+                    let is_custom = emoji
+                        .get("isCustomEmoji")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let thumb_url = emoji
+                        .pointer("/image/thumbnails")
+                        .and_then(|v| v.as_array())
+                        .and_then(|arr| arr.last())
+                        .and_then(|t| t.get("url"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let label = emoji
+                        .get("shortcuts")
+                        .and_then(|v| v.as_array())
+                        .and_then(|arr| arr.first())
+                        .and_then(|v| v.as_str())
+                        .or_else(|| emoji.get("emojiId").and_then(|v| v.as_str()))
+                        .unwrap_or("emote");
+
+                    if is_custom && !thumb_url.is_empty() {
+                        let em = EmoteDef {
+                            name: label.to_string(),
+                            provider: "youtube".to_string(),
+                            url: thumb_url.to_string(),
+                        };
+                        flush_text(&mut pending_text, &mut tokens);
+                        tokens.push(json!({
+                            "type": "emote",
+                            "name": em.name,
+                            "provider": em.provider,
+                            "url": em.url
+                        }));
+                        used_emotes.push(em);
+                    } else if let Some(eid) = emoji.get("emojiId").and_then(|v| v.as_str()) {
+                        pending_text.push_str(eid);
+                    } else if !thumb_url.is_empty() {
+                        let em = EmoteDef {
+                            name: label.to_string(),
+                            provider: "youtube".to_string(),
+                            url: thumb_url.to_string(),
+                        };
+                        flush_text(&mut pending_text, &mut tokens);
+                        tokens.push(json!({
+                            "type": "emote",
+                            "name": em.name,
+                            "provider": em.provider,
+                            "url": em.url
+                        }));
+                        used_emotes.push(em);
+                    } else {
+                        pending_text.push_str(label);
+                    }
+                }
+            }
+        }
+
         drop(third_party);
         flush_text(&mut pending_text, &mut tokens);
 
@@ -460,10 +658,146 @@ fn flush_text(pending_text: &mut String, tokens: &mut Vec<Value>) {
     }
 }
 
+fn tokenize_plain_span(
+    span: &str,
+    third_party: Option<&HashMap<String, EmoteDef>>,
+    pending_text: &mut String,
+    tokens: &mut Vec<Value>,
+    used_emotes: &mut Vec<EmoteDef>,
+) {
+    let mut pos = 0usize;
+    let bytes = span.as_bytes();
+    while pos < bytes.len() {
+        let is_ws = span[pos..]
+            .chars()
+            .next()
+            .map(|c| c.is_whitespace())
+            .unwrap_or(false);
+        let mut end = pos;
+        while end < bytes.len() {
+            let ch = span[end..].chars().next().unwrap();
+            if ch.is_whitespace() != is_ws {
+                break;
+            }
+            end += ch.len_utf8();
+        }
+        let part = &span[pos..end];
+        pos = end;
+
+        if is_ws {
+            pending_text.push_str(part);
+            continue;
+        }
+
+        if let Some(em) = third_party.and_then(|m| m.get(part).cloned()) {
+            flush_text(pending_text, tokens);
+            tokens.push(json!({
+                "type": "emote",
+                "name": em.name,
+                "provider": em.provider,
+                "url": em.url
+            }));
+            used_emotes.push(em);
+        } else {
+            pending_text.push_str(part);
+        }
+    }
+}
+
 fn fetch_json(url: &str) -> Option<Value> {
     let resp = http_request("GET", url, &[("Accept", "application/json")], None, 7000).ok()?;
     if resp.status < 200 || resp.status >= 300 {
         return None;
     }
     serde_json::from_slice(&resp.body).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ws_hub::WsHub;
+    use std::path::PathBuf;
+
+    fn test_state() -> Arc<AppState> {
+        let dir = std::env::temp_dir().join(format!("comfy_emotes_test_{}", now_unix_ms()));
+        let ws = Arc::new(WsHub::new());
+        Arc::new(AppState::load(dir, PathBuf::new(), Vec::new(), ws))
+    }
+
+    #[test]
+    fn test_tokenize_kick_emotes_and_7tv() {
+        let engine = EmoteEngine::new();
+        let state = test_state();
+        let tokens = engine.tokenize_kick("Hola [emote:37226:KEKW] y catJAM!", &state);
+        let emotes: Vec<(&str, &str, &str)> = tokens
+            .iter()
+            .filter(|t| t.get("type").and_then(|v| v.as_str()) == Some("emote"))
+            .map(|t| {
+                (
+                    t.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+                    t.get("provider").and_then(|v| v.as_str()).unwrap_or(""),
+                    t.get("url").and_then(|v| v.as_str()).unwrap_or(""),
+                )
+            })
+            .collect();
+        assert_eq!(emotes.len(), 1);
+        assert_eq!(emotes[0].0, "KEKW");
+        assert_eq!(emotes[0].1, "kick");
+        assert_eq!(emotes[0].2, "https://files.kick.com/emotes/37226/fullsize");
+
+        let tokens2 = engine.tokenize_kick("gg [emote:12345:KickHype] catJAM", &state);
+        let em_names: Vec<&str> = tokens2
+            .iter()
+            .filter(|t| t.get("type").and_then(|v| v.as_str()) == Some("emote"))
+            .filter_map(|t| t.get("name").and_then(|v| v.as_str()))
+            .collect();
+        assert_eq!(em_names, vec!["KickHype", "catJAM"]);
+    }
+
+    #[test]
+    fn test_tokenize_youtube_runs_custom_and_standard_emoji() {
+        let engine = EmoteEngine::new();
+        let state = test_state();
+        let runs = vec![
+            json!({ "text": "Buen stream " }),
+            json!({
+                "emoji": {
+                    "emojiId": "UCcustom/123",
+                    "shortcuts": [":comfyWave:"],
+                    "isCustomEmoji": true,
+                    "image": {
+                        "thumbnails": [
+                            { "url": "https://yt3.ggpht.com/wave=w24-h24" },
+                            { "url": "https://yt3.ggpht.com/wave=w48-h48" }
+                        ]
+                    }
+                }
+            }),
+            json!({ "text": " " }),
+            json!({ "emoji": { "emojiId": "🔥", "isCustomEmoji": false } }),
+            json!({ "text": " KEKW" }),
+        ];
+        let tokens = engine.tokenize_youtube_runs(&runs, "", &state);
+        let emotes: Vec<(&str, &str, &str)> = tokens
+            .iter()
+            .filter(|t| t.get("type").and_then(|v| v.as_str()) == Some("emote"))
+            .map(|t| {
+                (
+                    t.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+                    t.get("provider").and_then(|v| v.as_str()).unwrap_or(""),
+                    t.get("url").and_then(|v| v.as_str()).unwrap_or(""),
+                )
+            })
+            .collect();
+        assert_eq!(emotes.len(), 2);
+        assert_eq!(emotes[0], (":comfyWave:", "youtube", "https://yt3.ggpht.com/wave=w48-h48"));
+        assert_eq!(emotes[1].0, "KEKW");
+        let combined_text: String = tokens
+            .iter()
+            .filter(|t| t.get("type").and_then(|v| v.as_str()) == Some("text"))
+            .filter_map(|t| t.get("value").and_then(|v| v.as_str()))
+            .collect();
+        assert!(combined_text.contains("🔥"));
+        assert!(combined_text.contains("Buen stream"));
+    }
 }

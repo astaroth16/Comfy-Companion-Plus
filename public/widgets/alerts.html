@@ -757,6 +757,29 @@
       font-weight: 700;
       color: var(--sunset-gold);
     }
+
+    .alert-badge-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .alert-platform-pill {
+      display: inline-flex;
+      align-items: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+    .alert-platform-pill.plat-twitch { background: #9146ff; color: #fff; }
+    .alert-platform-pill.plat-kick { background: #53fc18; color: #052e16; }
+    .alert-platform-pill.plat-youtube { background: #ff0033; color: #fff; }
   </style>
   <style id="custom-user-css"></style>
 </head>
@@ -776,7 +799,10 @@
     </div>
 
     <div class="alert-body">
-      <div id="alert-badge" class="alert-badge">NUEVO SEGUIDOR</div>
+      <div class="alert-badge-row">
+        <span id="alert-platform-pill" class="alert-platform-pill plat-twitch" style="display:none;">TWITCH</span>
+        <div id="alert-badge" class="alert-badge">NUEVO SEGUIDOR</div>
+      </div>
       <div id="alert-user" class="alert-user">ComfyViewer</div>
       <div id="alert-subtitle" class="alert-subtitle">¡Gracias por sumarte a la comunidad!</div>
       <div id="alert-message" class="alert-message" style="display:none;"></div>
@@ -800,7 +826,13 @@
     const allowedTypes = filterParam && filterParam !== 'all'
       ? new Set(filterParam.split(',').map((s) => s.trim().toLowerCase()))
       : null;
+    const platformParam = (params.get('platform') || '').trim().toLowerCase();
+    const allowedPlatforms = platformParam && platformParam !== 'all'
+      ? new Set(platformParam.split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
     let isMuted = params.get('muted') === '1';
+    const PLATFORM_NAMES = { twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube' };
+    let alertsConfig = {};
 
     window.addEventListener('message', (ev) => {
       if (ev.data && ev.data.type === 'set-muted') {
@@ -823,6 +855,7 @@
     const customVideo = document.getElementById('custom-video');
     const sunFallback = document.getElementById('sun-fallback');
     const iconEl = document.getElementById('alert-icon');
+    const platPillEl = document.getElementById('alert-platform-pill');
     const badgeEl = document.getElementById('alert-badge');
     const userEl = document.getElementById('alert-user');
     const subtitleEl = document.getElementById('alert-subtitle');
@@ -1089,12 +1122,21 @@
     }
 
     function formatTemplate(tpl, ev) {
-      return (tpl || '')
+      const plat = String(ev.platform || 'twitch').trim().toLowerCase();
+      const platLabel = PLATFORM_NAMES[plat] || 'Twitch';
+      const amountLabel = ev.amountDisplay || (ev.bits ? `${ev.bits} Bits` : '100 Bits');
+      let out = tpl || '';
+      if (ev.amountDisplay) {
+        out = out.replace(/\{bits\}\s*bits/gi, ev.amountDisplay);
+      }
+      return out
         .replace(/\{user\}/gi, ev.user || 'ComfyGamer')
         .replace(/\{tier\}/gi, ev.tier || 'Tier 1')
         .replace(/\{months\}/gi, ev.months || 1)
         .replace(/\{count\}/gi, ev.count || 1)
         .replace(/\{bits\}/gi, ev.bits || 100)
+        .replace(/\{amount\}/gi, amountLabel)
+        .replace(/\{platform\}/gi, platLabel)
         .replace(/\{viewers\}/gi, ev.viewers || 10)
         .replace(/\{reward\}/gi, ev.rewardTitle || 'Recompensa');
     }
@@ -1147,6 +1189,8 @@
     function enqueueAlert(ev) {
       const t = (ev.type || 'follow').toLowerCase();
       if (allowedTypes && !allowedTypes.has(t)) return;
+      const plat = String(ev.platform || 'twitch').trim().toLowerCase();
+      if (allowedPlatforms && !allowedPlatforms.has(plat)) return;
       if (queue.length >= 50) queue.shift();
       queue.push(ev);
       if (!isPlaying && !isExiting) playNext();
@@ -1309,6 +1353,18 @@
         iconEl.textContent = DEFAULT_ICONS[t] || '⚡';
       }
 
+      const plat = String(ev.platform || 'twitch').trim().toLowerCase();
+      const showPlat = (ev.config?.showPlatformBadge ?? alertsConfig.showPlatformBadge) !== false;
+      if (platPillEl) {
+        if (showPlat) {
+          platPillEl.className = `alert-platform-pill plat-${plat}`;
+          platPillEl.textContent = PLATFORM_NAMES[plat] || plat.toUpperCase();
+          platPillEl.style.display = 'inline-flex';
+        } else {
+          platPillEl.style.display = 'none';
+        }
+      }
+
       badgeEl.textContent = prof.badgeText || t.toUpperCase();
       userEl.textContent = ev.user || 'ComfyGamer';
 
@@ -1455,11 +1511,20 @@
     }
 
     window.companionBus.on('init', (data) => {
+      if (data?.state?.alertsConfig) {
+        alertsConfig = data.state.alertsConfig;
+      }
       if (data?.state?.alertProfiles) {
         alertProfiles = data.state.alertProfiles;
       }
       if (data?.state?.overlayConfig?.customCss) {
         document.getElementById('custom-user-css').textContent = data.state.overlayConfig.customCss;
+      }
+    });
+
+    window.companionBus.on('config:update', (cfg) => {
+      if (cfg?.alertsConfig) {
+        alertsConfig = { ...alertsConfig, ...cfg.alertsConfig };
       }
     });
 

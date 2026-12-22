@@ -1,8 +1,8 @@
 [package]
 name = "comfy-companion"
-version = "3.1.0"
+version = "3.2.0-alpha.1"
 edition = "2021"
-description = "Standalone portable Rust stream companion for Twitch, OBS, Soundboard & NowBar SMTC Music"
+description = "Standalone portable Rust stream companion for Twitch, Kick, YouTube, OBS, Soundboard & NowBar SMTC Music"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }

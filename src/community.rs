@@ -90,7 +90,9 @@ pub fn default_community_config() -> Value {
                 "fossabot",
                 "soundalerts",
                 "wizebot",
-                "streamlabs"
+                "streamlabs",
+                "kickbot",
+                "botrix"
             ],
             "winnersHistory": []
         },
@@ -118,6 +120,7 @@ pub fn default_community_config() -> Value {
 struct ActiveChatter {
     username: String,
     display_name: String,
+    platform: String,
     is_sub: bool,
     is_vip: bool,
     is_mod: bool,
@@ -143,6 +146,7 @@ struct BestCombo {
 struct GiveawayEntry {
     username: String,
     display_name: String,
+    platform: String,
     is_sub: bool,
     is_vip: bool,
     weight: f64,
@@ -336,6 +340,7 @@ impl CommunityEngine {
                 json!({
                     "username": e.username,
                     "displayName": e.display_name,
+                    "platform": e.platform,
                     "isSub": e.is_sub,
                     "isVip": e.is_vip,
                     "weight": e.weight
@@ -393,6 +398,7 @@ impl CommunityEngine {
                 json!({
                     "username": c.username,
                     "displayName": c.display_name,
+                    "platform": c.platform,
                     "isSub": c.is_sub,
                     "isVip": c.is_vip,
                     "isMod": c.is_mod,
@@ -600,12 +606,14 @@ impl CommunityEngine {
 
     pub fn on_chat_message(
         &self,
+        platform: &str,
         login: &str,
         display_name: &str,
         text: &str,
         tokens: &[Value],
         badges: &Value,
     ) -> Option<String> {
+        let plat_norm = crate::state::normalize_platform(platform).to_string();
         let user_key = if login.trim().is_empty() {
             display_name.trim().to_ascii_lowercase()
         } else {
@@ -751,6 +759,7 @@ impl CommunityEngine {
                     ActiveChatter {
                         username: user_key.clone(),
                         display_name: display_name.to_string(),
+                        platform: plat_norm.clone(),
                         is_sub,
                         is_vip,
                         is_mod,
@@ -908,6 +917,7 @@ impl CommunityEngine {
                     rt.giveaway_entries.push(GiveawayEntry {
                         username: user_key.clone(),
                         display_name: display_name.to_string(),
+                        platform: plat_norm.clone(),
                         is_sub,
                         is_vip,
                         weight,
@@ -1067,6 +1077,7 @@ impl CommunityEngine {
                     rt.giveaway_entries.push(GiveawayEntry {
                         username: key,
                         display_name: clean.to_string(),
+                        platform: "manual".to_string(),
                         is_sub,
                         is_vip,
                         weight,
@@ -1125,6 +1136,7 @@ impl CommunityEngine {
                     GiveawayEntry {
                         username: c.username.clone(),
                         display_name: c.display_name.clone(),
+                        platform: c.platform.clone(),
                         is_sub: c.is_sub,
                         is_vip: c.is_vip,
                         weight,
@@ -1170,6 +1182,11 @@ impl CommunityEngine {
                     .unwrap_or(&login)
                     .trim()
                     .to_string();
+                let platform = ch
+                    .get("platform")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("twitch")
+                    .to_string();
                 if login.is_empty() || bots.contains(&login) || existing.contains(&login) {
                     continue;
                 }
@@ -1177,6 +1194,7 @@ impl CommunityEngine {
                 rt.giveaway_entries.push(GiveawayEntry {
                     username: login,
                     display_name,
+                    platform,
                     is_sub: false,
                     is_vip: false,
                     weight: 1.0,
@@ -1234,6 +1252,7 @@ impl CommunityEngine {
             "id": draw_id,
             "winner": winner.display_name,
             "username": winner.username,
+            "platform": winner.platform,
             "reroll": reroll,
             "ts": now_unix_ms()
         });
@@ -1259,6 +1278,7 @@ impl CommunityEngine {
             "winner": {
                 "username": winner.username,
                 "displayName": winner.display_name,
+                "platform": winner.platform,
                 "isSub": winner.is_sub,
                 "isVip": winner.is_vip
             },
@@ -1414,9 +1434,9 @@ fn extract_badge_roles(badges: &Value) -> (bool, bool, bool) {
                 .unwrap_or("")
                 .to_ascii_lowercase();
             match id.as_str() {
-                "subscriber" | "founder" => is_sub = true,
-                "vip" => is_vip = true,
-                "moderator" | "broadcaster" => is_mod = true,
+                "subscriber" | "founder" | "member" | "sponsor" | "og" | "prime" => is_sub = true,
+                "vip" | "verified" | "sub_gifter" => is_vip = true,
+                "moderator" | "broadcaster" | "owner" | "staff" => is_mod = true,
                 _ => {}
             }
         }
@@ -1502,7 +1522,7 @@ mod tests {
             json!({ "type": "emote", "name": "catJAM", "url": "https://example.com/catjam.webp", "provider": "7tv" }),
         ];
         let badges = json!([{ "id": "subscriber" }]);
-        let _ = engine.on_chat_message("alice", "Alice", "catJAM gg victoria victoria", &tokens, &badges);
+        let _ = engine.on_chat_message("twitch", "alice", "Alice", "catJAM gg victoria victoria", &tokens, &badges);
         let snap = engine.snapshot();
         assert_eq!(snap.pointer("/stats/totalMessages").and_then(|v| v.as_u64()), Some(1));
         assert_eq!(
@@ -1521,7 +1541,7 @@ mod tests {
             .and_then(|v| v.as_u64());
         assert_eq!(gg_count, Some(1));
         let pts_reply = engine
-            .on_chat_message("alice", "Alice", "!puntos", &[], &badges)
+            .on_chat_message("twitch", "alice", "Alice", "!puntos", &[], &badges)
             .unwrap_or_default();
         assert!(pts_reply.contains("20 ComfyCoins"), "unexpected reply: {pts_reply}");
     }
@@ -1530,13 +1550,40 @@ mod tests {
     fn giveaway_excludes_bots_and_draws_weighted_winner() {
         let engine = test_engine();
         engine.set_giveaway_open(true);
-        let _ = engine.on_chat_message("nightbot", "Nightbot", "!participar", &[], &json!([]));
-        let _ = engine.on_chat_message("bob", "Bob", "!participar", &[], &json!([{ "id": "subscriber" }]));
+        let _ = engine.on_chat_message("twitch", "nightbot", "Nightbot", "!participar", &[], &json!([]));
+        let _ = engine.on_chat_message("kick", "botrix", "BotRix", "!participar", &[], &json!([]));
+        let _ = engine.on_chat_message("twitch", "bob", "Bob", "!participar", &[], &json!([{ "id": "subscriber" }]));
         let snap = engine.snapshot();
         let entries = snap.get("giveawayEntries").and_then(|v| v.as_array()).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].get("username").and_then(|v| v.as_str()), Some("bob"));
+        assert_eq!(entries[0].get("platform").and_then(|v| v.as_str()), Some("twitch"));
         let (draw, _) = engine.draw_giveaway_winner(false).unwrap();
         assert_eq!(draw.pointer("/winner/username").and_then(|v| v.as_str()), Some("bob"));
+    }
+
+    #[test]
+    fn multiplatform_users_share_stats_currency_and_giveaway() {
+        let engine = test_engine();
+        engine.set_giveaway_open(true);
+        let _ = engine.on_chat_message("twitch", "twuser", "TwUser", "!participar hola gg", &[], &json!([{ "type": "subscriber" }]));
+        let _ = engine.on_chat_message("kick", "kickuser", "KickUser", "!participar gg epico", &[], &json!([{ "type": "og" }]));
+        let _ = engine.on_chat_message("youtube", "ytuser", "YtUser", "!participar miembro", &[], &json!([{ "type": "member" }]));
+
+        let snap = engine.snapshot();
+        assert_eq!(snap.pointer("/stats/totalMessages").and_then(|v| v.as_u64()), Some(3));
+        let entries = snap.get("giveawayEntries").and_then(|v| v.as_array()).unwrap();
+        assert_eq!(entries.len(), 3);
+        let platforms: HashSet<&str> = entries
+            .iter()
+            .filter_map(|e| e.get("platform").and_then(|v| v.as_str()))
+            .collect();
+        assert!(platforms.contains("twitch"));
+        assert!(platforms.contains("kick"));
+        assert!(platforms.contains("youtube"));
+        // Kick OG and YouTube Member should receive subscriber multiplier (2.0)
+        for e in entries {
+            assert_eq!(e.get("weight").and_then(|v| v.as_f64()), Some(2.0));
+        }
     }
 }

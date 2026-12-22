@@ -1,7 +1,9 @@
 use crate::crypto_util::{base64_decode, parse_query, percent_decode_path, percent_encode};
 use crate::audio_viz::AudioViz;
+use crate::chat_router::ChatRouter;
 use crate::community::CommunityEngine;
 use crate::emotes::EmoteEngine;
+use crate::kick_client::{normalize_kick_slug, KickClient};
 use crate::media;
 use crate::obs_client::OBSClient;
 use crate::skins::{
@@ -11,8 +13,9 @@ use crate::skins::{
 use crate::state::AppState;
 use crate::twitch_eventsub::TwitchEventSubClient;
 use crate::twitch_irc::TwitchIRCClient;
+use crate::youtube_client::{parse_youtube_video_id, YouTubeClient};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -53,8 +56,11 @@ pub struct ServerCtx {
     pub emotes: Arc<EmoteEngine>,
     pub audio_viz: Arc<AudioViz>,
     pub community: Arc<CommunityEngine>,
+    pub chat_router: Arc<ChatRouter>,
     pub irc: Arc<TwitchIRCClient>,
     pub eventsub: Arc<TwitchEventSubClient>,
+    pub kick: Arc<KickClient>,
+    pub youtube: Arc<YouTubeClient>,
     pub obs: Arc<OBSClient>,
 }
 
@@ -640,10 +646,17 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             if let Some(np) = body.get("nowPlaying") {
                 ctx.state.ws_hub.broadcast("music:update", np.clone());
             }
-            if let Some(ac) = body.get("alertsConfig") {
+            if body.get("alertsConfig").is_some() || body.get("chatConfig").is_some() {
+                let mut cfg_patch = Map::new();
+                if let Some(ac) = body.get("alertsConfig") {
+                    cfg_patch.insert("alertsConfig".to_string(), ac.clone());
+                }
+                if let Some(cc) = body.get("chatConfig") {
+                    cfg_patch.insert("chatConfig".to_string(), cc.clone());
+                }
                 ctx.state
                     .ws_hub
-                    .broadcast("config:update", json!({ "alertsConfig": ac }));
+                    .broadcast("config:update", Value::Object(cfg_patch));
             }
             if let Some(ap) = body.get("alertProfiles") {
                 ctx.state.ws_hub.broadcast("profiles:update", ap.clone());
@@ -759,9 +772,7 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             match ctx.community.spin_wheel(triggered_by, "dashboard") {
                 Ok((payload, chat_reply)) => {
                     if let Some(msg) = chat_reply {
-                        if ctx.eventsub.send_helix_chat_message(&msg).is_err() {
-                            let _ = ctx.irc.send_chat_message(&msg);
-                        }
+                        ctx.chat_router.broadcast_bot_reply(None, &msg);
                     }
                     let _ = send_json(&mut stream, 200, &json!({ "ok": true, "spin": payload, "community": ctx.community.snapshot() }));
                 }
@@ -815,9 +826,7 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
                     match ctx.community.draw_giveaway_winner(reroll) {
                         Ok((payload, chat_reply)) => {
                             if let Some(msg) = chat_reply {
-                                if ctx.eventsub.send_helix_chat_message(&msg).is_err() {
-                                    let _ = ctx.irc.send_chat_message(&msg);
-                                }
+                                ctx.chat_router.broadcast_bot_reply(None, &msg);
                             }
                             let _ = send_json(&mut stream, 200, &json!({ "ok": true, "draw": payload, "community": ctx.community.snapshot() }));
                         }
@@ -892,6 +901,10 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
 
         ("POST", "/api/chat/test") => {
             let body: Value = parse_body_json(&req.body);
+            let platform = body
+                .get("platform")
+                .and_then(|v| v.as_str())
+                .unwrap_or("twitch");
             let display_name = body
                 .get("displayName")
                 .and_then(|v| v.as_str())
@@ -906,8 +919,8 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
                 .unwrap_or("#ff2a85");
             let badges = body.get("badges").cloned().unwrap_or(Value::Null);
             let msg = ctx
-                .irc
-                .inject_chat_message(display_name, text, color, badges);
+                .chat_router
+                .inject_local_message(platform, display_name, text, color, badges, true);
             let _ = send_json(&mut stream, 200, &json!({ "ok": true, "message": msg }));
         }
 
@@ -1255,14 +1268,48 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         ("POST", "/api/twitch/chat/clear") => {
             match ctx.eventsub.clear_chat() {
                 Ok(_) => {
-                    ctx.state.clear_recent_chat(None);
-                    ctx.state.ws_hub.broadcast("chat:clear", json!({}));
+                    ctx.state.clear_recent_chat_scoped(Some("twitch"), None);
+                    ctx.state
+                        .ws_hub
+                        .broadcast("chat:clear", json!({ "platform": "twitch" }));
                     let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
                 }
                 Err(e) => {
                     let _ = send_json_error(&mut stream, 400, &e);
                 }
             }
+        }
+
+        ("POST", "/api/twitch/config") => {
+            let body: Value = parse_body_json(&req.body);
+            let mut root_patch = Map::new();
+            let mut enabled_changed = None;
+            if let Some(en) = body.get("enabled").and_then(|v| v.as_bool()) {
+                root_patch.insert("twitchConfig".to_string(), json!({ "enabled": en }));
+                enabled_changed = Some(en);
+            }
+            if let Some(ch) = body.get("channel").and_then(|v| v.as_str()) {
+                let clean = ch.trim().trim_start_matches('#').to_ascii_lowercase();
+                if !clean.is_empty() {
+                    root_patch.insert("channel".to_string(), Value::String(clean));
+                }
+            }
+            let updated = if !root_patch.is_empty() {
+                ctx.state.update_companion(&Value::Object(root_patch))
+            } else {
+                ctx.state.sanitized_companion_state()
+            };
+            if let Some(en) = enabled_changed {
+                if en {
+                    ctx.eventsub.spawn_if_configured();
+                } else {
+                    ctx.eventsub.stop_session();
+                }
+            }
+            ctx.irc.reconnect();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st.clone());
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "state": updated, "status": st }));
         }
 
         ("POST", "/api/twitch/shoutout") => {
@@ -1291,10 +1338,643 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             }
         }
 
+        // ==================== UNIFIED MULTIPLATFORM ROUTES ====================
+        ("POST", "/api/chat/send") => {
+            let body: Value = parse_body_json(&req.body);
+            let msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if msg.is_empty() {
+                let _ = send_json_error(&mut stream, 400, "El mensaje está vacío.");
+                return;
+            }
+            let targets = extract_targets(&body);
+            let res = ctx.chat_router.send_to_targets(&targets, msg);
+            let _ = send_json(&mut stream, 200, &res);
+        }
+
+        ("POST", "/api/chat/announcement") => {
+            let body: Value = parse_body_json(&req.body);
+            let msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if msg.is_empty() {
+                let _ = send_json_error(&mut stream, 400, "El texto del anuncio está vacío.");
+                return;
+            }
+            let color = body.get("color").and_then(|v| v.as_str()).unwrap_or("primary");
+            let targets = extract_targets(&body);
+            let resolved = resolve_target_list(&targets);
+            let mut results = Map::new();
+            let mut any_ok = false;
+            let formatted = format!("📢 {msg}");
+
+            for plat in resolved {
+                if plat == "twitch" {
+                    match ctx.eventsub.send_announcement(msg, color) {
+                        Ok(_) => {
+                            any_ok = true;
+                            let comp = ctx.state.companion_snapshot();
+                            let login = comp
+                                .pointer("/twitchAuth/login")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("comfygamers");
+                            let badges = json!([{ "type": "broadcaster", "label": "ANUNCIO", "icon": "📢" }]);
+                            let _ = ctx
+                                .chat_router
+                                .inject_local_message("twitch", login, msg, "#ffb800", badges, false);
+                            results.insert("twitch".to_string(), json!({ "ok": true }));
+                        }
+                        Err(e) => {
+                            results.insert("twitch".to_string(), json!({ "ok": false, "error": e }));
+                        }
+                    }
+                } else {
+                    match ctx.chat_router.send_to_platform(plat, &formatted) {
+                        Ok(()) => {
+                            any_ok = true;
+                            results.insert(plat.to_string(), json!({ "ok": true }));
+                        }
+                        Err(e) => {
+                            results.insert(plat.to_string(), json!({ "ok": false, "error": e }));
+                        }
+                    }
+                }
+            }
+            let _ = send_json(&mut stream, 200, &json!({ "ok": any_ok, "results": Value::Object(results) }));
+        }
+
+        ("POST", "/api/chat/shoutout") => {
+            let body: Value = parse_body_json(&req.body);
+            let target = body
+                .get("target")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .trim_start_matches('@')
+                .to_string();
+            if target.is_empty() {
+                let _ = send_json_error(&mut stream, 400, "Ingresa el usuario para hacer Shoutout.");
+                return;
+            }
+            let targets = extract_targets(&body);
+            let resolved = resolve_target_list(&targets);
+            let mut results = Map::new();
+            let mut any_ok = false;
+            let so_text = format!("📣 ¡Vayan a seguir a @{target}!");
+
+            for plat in resolved {
+                if plat == "twitch" {
+                    match ctx.eventsub.send_shoutout(&target) {
+                        Ok(_) => {
+                            any_ok = true;
+                            results.insert("twitch".to_string(), json!({ "ok": true }));
+                        }
+                        Err(e) => {
+                            results.insert("twitch".to_string(), json!({ "ok": false, "error": e }));
+                        }
+                    }
+                } else {
+                    match ctx.chat_router.send_to_platform(plat, &so_text) {
+                        Ok(()) => {
+                            any_ok = true;
+                            results.insert(plat.to_string(), json!({ "ok": true }));
+                        }
+                        Err(e) => {
+                            results.insert(plat.to_string(), json!({ "ok": false, "error": e }));
+                        }
+                    }
+                }
+            }
+            let _ = send_json(&mut stream, 200, &json!({ "ok": any_ok, "results": Value::Object(results) }));
+        }
+
+        ("POST", "/api/stream/sync") => {
+            let body: Value = parse_body_json(&req.body);
+            let title = body.get("title").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let game = body.get("game").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let description = body.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            let tags_val = body.get("tags").cloned().unwrap_or_else(|| json!([]));
+            let targets = extract_targets(&body);
+            let resolved = resolve_target_list(&targets);
+
+            let mut results = Map::new();
+            let mut any_ok = false;
+
+            for plat in resolved {
+                match plat {
+                    "twitch" => {
+                        let mut p = Map::new();
+                        if !title.is_empty() {
+                            p.insert("title".to_string(), Value::String(title.to_string()));
+                        }
+                        if !game.is_empty() {
+                            p.insert("game".to_string(), Value::String(game.to_string()));
+                        }
+                        if tags_val.as_array().map(|a| !a.is_empty()).unwrap_or(false) {
+                            p.insert("tags".to_string(), tags_val.clone());
+                        }
+                        match ctx.eventsub.update_channel_info(&Value::Object(p)) {
+                            Ok(_) => {
+                                any_ok = true;
+                                results.insert("twitch".to_string(), json!({ "ok": true }));
+                            }
+                            Err(e) => {
+                                results.insert("twitch".to_string(), json!({ "ok": false, "error": e }));
+                            }
+                        }
+                    }
+                    "kick" => {
+                        let mut p = Map::new();
+                        if !title.is_empty() {
+                            p.insert("title".to_string(), Value::String(title.to_string()));
+                        }
+                        if !game.is_empty() {
+                            p.insert("categoryName".to_string(), Value::String(game.to_string()));
+                        }
+                        if tags_val.as_array().map(|a| !a.is_empty()).unwrap_or(false) {
+                            p.insert("custom_tags".to_string(), tags_val.clone());
+                        }
+                        match ctx.kick.update_channel_info(&Value::Object(p)) {
+                            Ok(_) => {
+                                any_ok = true;
+                                results.insert("kick".to_string(), json!({ "ok": true }));
+                            }
+                            Err(e) => {
+                                results.insert("kick".to_string(), json!({ "ok": false, "error": e }));
+                            }
+                        }
+                    }
+                    "youtube" => {
+                        let mut p = Map::new();
+                        if !title.is_empty() {
+                            p.insert("title".to_string(), Value::String(title.to_string()));
+                        }
+                        if !description.trim().is_empty() {
+                            p.insert("description".to_string(), Value::String(description.to_string()));
+                        }
+                        if tags_val.as_array().map(|a| !a.is_empty()).unwrap_or(false) {
+                            p.insert("tags".to_string(), tags_val.clone());
+                        }
+                        match ctx.youtube.update_channel_info(&Value::Object(p)) {
+                            Ok(_) => {
+                                any_ok = true;
+                                results.insert("youtube".to_string(), json!({ "ok": true }));
+                            }
+                            Err(e) => {
+                                results.insert("youtube".to_string(), json!({ "ok": false, "error": e }));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            let _ = send_json(&mut stream, 200, &json!({ "ok": any_ok, "results": Value::Object(results) }));
+        }
+
+        // ==================== KICK AUTH & CONTROL ROUTES ====================
+        ("GET", "/auth/kick/callback") => {
+            const KICK_CALLBACK_HTML: &str = r##"<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Conectando con Kick...</title>
+  <style>
+    body { margin:0; font-family:'Segoe UI',sans-serif; background:#0d1310; color:#f4f4f8; display:flex; align-items:center; justify-content:center; height:100vh; }
+    .box { background:#132018; border:2px solid #53fc18; border-radius:16px; padding:28px 34px; max-width:440px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.5); }
+    h2 { margin:0 0 10px; font-size:20px; }
+    p { margin:0; font-size:14px; color:#b8d8be; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2 id="st-title">🔄 Procesando autorización de Kick...</h2>
+    <p id="st-desc">Intercambiando código PKCE y conectando canal...</p>
+  </div>
+  <script>
+    (async function() {
+      const titleEl = document.getElementById('st-title');
+      const descEl = document.getElementById('st-desc');
+      const q = new URLSearchParams(window.location.search);
+      const code = q.get('code');
+      const state = q.get('state');
+      const err = q.get('error_description') || q.get('error');
+      if (err || !code || !state) {
+        titleEl.textContent = '❌ No se recibió autorización de Kick';
+        descEl.textContent = err || 'Autorización cancelada o incompleta.';
+        return;
+      }
+      try {
+        const res = await fetch('/api/kick/oauth/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, state })
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) throw new Error(data.error || 'Error intercambiando código');
+        const user = data.user || {};
+        titleEl.textContent = '✅ Kick @' + (user.slug || user.username || 'conectado') + ' listo';
+        descEl.textContent = 'Chat y API de Kick conectados. Volviendo al Companion...';
+        if (window.opener && !window.opener.closed) {
+          try { window.opener.postMessage({ type: 'kick-auth-ok', slug: user.slug || '', username: user.username || '' }, '*'); } catch {}
+        }
+        setTimeout(() => { window.location.href = '/'; }, 1400);
+      } catch (e) {
+        titleEl.textContent = '❌ Error conectando Kick';
+        descEl.textContent = e.message;
+      }
+    })();
+  </script>
+</body>
+</html>"##;
+            let _ = send_response(
+                &mut stream,
+                200,
+                "OK",
+                "text/html; charset=utf-8",
+                KICK_CALLBACK_HTML.as_bytes(),
+                &[("Cache-Control", "no-store")],
+            );
+        }
+
+        ("POST", "/api/kick/config") => {
+            let body: Value = parse_body_json(&req.body);
+            let prev_buid = ctx
+                .state
+                .companion_snapshot()
+                .pointer("/kickConfig/broadcasterUserId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+
+            let mut cfg_patch = Map::new();
+            if let Some(en) = body.get("enabled").and_then(|v| v.as_bool()) {
+                cfg_patch.insert("enabled".to_string(), Value::Bool(en));
+            }
+            if let Some(ch) = body.get("channel").and_then(|v| v.as_str()) {
+                cfg_patch.insert("channel".to_string(), Value::String(normalize_kick_slug(ch)));
+            }
+            for key in ["channelId", "chatroomId", "broadcasterUserId", "pusherKey", "pusherCluster"] {
+                if let Some(v) = body.get(key).and_then(|x| x.as_str()) {
+                    cfg_patch.insert(key.to_string(), Value::String(v.trim().to_string()));
+                }
+            }
+
+            let mut auth_patch = Map::new();
+            if let Some(cid) = body.get("clientId").and_then(|v| v.as_str()) {
+                let t = cid.trim();
+                if !t.is_empty() {
+                    auth_patch.insert("clientId".to_string(), Value::String(t.to_string()));
+                }
+            }
+            if body.get("clearClientSecret").and_then(|v| v.as_bool()).unwrap_or(false) {
+                auth_patch.insert("clientSecret".to_string(), Value::String(String::new()));
+            } else if let Some(sec) = body.get("clientSecret").and_then(|v| v.as_str()) {
+                let t = sec.trim();
+                if !t.is_empty() && t != "***configured***" {
+                    auth_patch.insert("clientSecret".to_string(), Value::String(t.to_string()));
+                }
+            }
+
+            let mut root = Map::new();
+            if !cfg_patch.is_empty() {
+                root.insert("kickConfig".to_string(), Value::Object(cfg_patch));
+            }
+            if !auth_patch.is_empty() {
+                root.insert("kickAuth".to_string(), Value::Object(auth_patch));
+            }
+            let updated = if !root.is_empty() {
+                ctx.state.update_companion(&Value::Object(root))
+            } else {
+                ctx.state.sanitized_companion_state()
+            };
+
+            let new_buid = updated
+                .pointer("/kickConfig/broadcasterUserId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if !new_buid.is_empty() && new_buid != prev_buid {
+                ctx.emotes.spawn_load_all(Arc::clone(&ctx.state));
+            }
+
+            ctx.kick.reconnect();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st.clone());
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "state": updated, "status": st }));
+        }
+
+        ("POST", "/api/kick/oauth/start") => {
+            let body: Value = parse_body_json(&req.body);
+            let client_id = body.get("clientId").and_then(|v| v.as_str()).unwrap_or("");
+            let client_secret = body.get("clientSecret").and_then(|v| v.as_str()).unwrap_or("");
+            let redirect_uri = body.get("redirectUri").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.kick.build_oauth_authorize_url(client_id, client_secret, redirect_uri) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/oauth/exchange") => {
+            let body: Value = parse_body_json(&req.body);
+            let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("");
+            let state_param = body.get("state").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.kick.exchange_oauth_code(code, state_param) {
+                Ok(user) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/token") => {
+            let body: Value = parse_body_json(&req.body);
+            let access_token = body.get("accessToken").and_then(|v| v.as_str()).unwrap_or("");
+            let refresh_token = body.get("refreshToken").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.kick.save_direct_token(access_token, refresh_token) {
+                Ok(user) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/disconnect") => {
+            ctx.kick.disconnect_auth();
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
+        }
+
+        ("GET", "/api/kick/channel") => {
+            match ctx.kick.get_channel_info() {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("GET", "/api/kick/categories") => {
+            let q = req.query.get("q").map(|s| s.as_str()).unwrap_or("");
+            match ctx.kick.search_categories(q) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/channel") => {
+            let body: Value = parse_body_json(&req.body);
+            match ctx.kick.update_channel_info(&body) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/chat/send") => {
+            let body: Value = parse_body_json(&req.body);
+            let msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.kick.send_chat_message(msg) {
+                Ok(()) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/kick/moderation/ban") => {
+            let body: Value = parse_body_json(&req.body);
+            let user_id = body
+                .get("userId")
+                .or_else(|| body.get("user_id"))
+                .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+                .unwrap_or(0);
+            if user_id == 0 {
+                let _ = send_json_error(&mut stream, 400, "userId inválido");
+                return;
+            }
+            let duration = body.get("durationMinutes").and_then(|v| v.as_u64());
+            let reason = body.get("reason").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.kick.ban_or_timeout_user(user_id, duration, reason) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "result": val })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        // ==================== YOUTUBE AUTH & CONTROL ROUTES ====================
+        ("GET", "/auth/youtube/callback") => {
+            const YT_CALLBACK_HTML: &str = r##"<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Conectando con YouTube...</title>
+  <style>
+    body { margin:0; font-family:'Segoe UI',sans-serif; background:#140c10; color:#f4f4f8; display:flex; align-items:center; justify-content:center; height:100vh; }
+    .box { background:#221218; border:2px solid #ff0033; border-radius:16px; padding:28px 34px; max-width:440px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.5); }
+    h2 { margin:0 0 10px; font-size:20px; }
+    p { margin:0; font-size:14px; color:#d8b8c0; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2 id="st-title">🔄 Procesando autorización de Google / YouTube...</h2>
+    <p id="st-desc">Validando código PKCE y cargando canal...</p>
+  </div>
+  <script>
+    (async function() {
+      const titleEl = document.getElementById('st-title');
+      const descEl = document.getElementById('st-desc');
+      const q = new URLSearchParams(window.location.search);
+      const code = q.get('code');
+      const state = q.get('state');
+      const err = q.get('error_description') || q.get('error');
+      if (err || !code || !state) {
+        titleEl.textContent = '❌ No se recibió autorización de YouTube';
+        descEl.textContent = err || 'Autorización cancelada o incompleta.';
+        return;
+      }
+      try {
+        const res = await fetch('/api/youtube/oauth/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, state })
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) throw new Error(data.error || 'Error intercambiando código');
+        const ch = data.channel || {};
+        titleEl.textContent = '✅ YouTube ' + (ch.channelTitle || 'conectado') + ' listo';
+        descEl.textContent = 'Data API v3 y Chat listos. Volviendo al Companion...';
+        if (window.opener && !window.opener.closed) {
+          try { window.opener.postMessage({ type: 'youtube-auth-ok', channelTitle: ch.channelTitle || '' }, '*'); } catch {}
+        }
+        setTimeout(() => { window.location.href = '/'; }, 1400);
+      } catch (e) {
+        titleEl.textContent = '❌ Error conectando YouTube';
+        descEl.textContent = e.message;
+      }
+    })();
+  </script>
+</body>
+</html>"##;
+            let _ = send_response(
+                &mut stream,
+                200,
+                "OK",
+                "text/html; charset=utf-8",
+                YT_CALLBACK_HTML.as_bytes(),
+                &[("Cache-Control", "no-store")],
+            );
+        }
+
+        ("POST", "/api/youtube/config") => {
+            let body: Value = parse_body_json(&req.body);
+            let mut cfg_patch = Map::new();
+            if let Some(en) = body.get("enabled").and_then(|v| v.as_bool()) {
+                cfg_patch.insert("enabled".to_string(), Value::Bool(en));
+            }
+            if let Some(h) = body.get("channelHandle").and_then(|v| v.as_str()) {
+                cfg_patch.insert("channelHandle".to_string(), Value::String(h.trim().to_string()));
+            }
+            if let Some(cid) = body.get("channelId").and_then(|v| v.as_str()) {
+                cfg_patch.insert("channelId".to_string(), Value::String(cid.trim().to_string()));
+            }
+            if let Some(vid_raw) = body.get("videoId").and_then(|v| v.as_str()) {
+                let clean = if vid_raw.trim().is_empty() {
+                    String::new()
+                } else {
+                    parse_youtube_video_id(vid_raw).unwrap_or_else(|| vid_raw.trim().to_string())
+                };
+                cfg_patch.insert("videoId".to_string(), Value::String(clean));
+            }
+            if let Some(lcid) = body.get("liveChatId").and_then(|v| v.as_str()) {
+                cfg_patch.insert("liveChatId".to_string(), Value::String(lcid.trim().to_string()));
+            }
+            if let Some(mode) = body.get("mode").and_then(|v| v.as_str()) {
+                let m = match mode.trim().to_ascii_lowercase().as_str() {
+                    "public" | "api" | "auto" => mode.trim().to_ascii_lowercase(),
+                    _ => "auto".to_string(),
+                };
+                cfg_patch.insert("mode".to_string(), Value::String(m));
+            }
+
+            let mut auth_patch = Map::new();
+            if let Some(cid) = body.get("clientId").and_then(|v| v.as_str()) {
+                let t = cid.trim();
+                if !t.is_empty() {
+                    auth_patch.insert("clientId".to_string(), Value::String(t.to_string()));
+                }
+            }
+            if body.get("clearClientSecret").and_then(|v| v.as_bool()).unwrap_or(false) {
+                auth_patch.insert("clientSecret".to_string(), Value::String(String::new()));
+            } else if let Some(sec) = body.get("clientSecret").and_then(|v| v.as_str()) {
+                let t = sec.trim();
+                if !t.is_empty() && t != "***configured***" {
+                    auth_patch.insert("clientSecret".to_string(), Value::String(t.to_string()));
+                }
+            }
+            if body.get("clearApiKey").and_then(|v| v.as_bool()).unwrap_or(false) {
+                auth_patch.insert("apiKey".to_string(), Value::String(String::new()));
+            } else if let Some(ak) = body.get("apiKey").and_then(|v| v.as_str()) {
+                let t = ak.trim();
+                if !t.is_empty() && t != "***configured***" {
+                    auth_patch.insert("apiKey".to_string(), Value::String(t.to_string()));
+                }
+            }
+
+            let mut root = Map::new();
+            if !cfg_patch.is_empty() {
+                root.insert("youtubeConfig".to_string(), Value::Object(cfg_patch));
+            }
+            if !auth_patch.is_empty() {
+                root.insert("youtubeAuth".to_string(), Value::Object(auth_patch));
+            }
+            let updated = if !root.is_empty() {
+                ctx.state.update_companion(&Value::Object(root))
+            } else {
+                ctx.state.sanitized_companion_state()
+            };
+
+            ctx.youtube.reconnect();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st.clone());
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "state": updated, "status": st }));
+        }
+
+        ("POST", "/api/youtube/oauth/start") => {
+            let body: Value = parse_body_json(&req.body);
+            let client_id = body.get("clientId").and_then(|v| v.as_str()).unwrap_or("");
+            let client_secret = body.get("clientSecret").and_then(|v| v.as_str()).unwrap_or("");
+            let redirect_uri = body.get("redirectUri").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.youtube.build_oauth_authorize_url(client_id, client_secret, redirect_uri) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/youtube/oauth/exchange") => {
+            let body: Value = parse_body_json(&req.body);
+            let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("");
+            let state_param = body.get("state").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.youtube.exchange_oauth_code(code, state_param) {
+                Ok(ch) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/youtube/token") => {
+            let body: Value = parse_body_json(&req.body);
+            let access_token = body.get("accessToken").and_then(|v| v.as_str()).unwrap_or("");
+            let refresh_token = body.get("refreshToken").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.youtube.save_direct_token(access_token, refresh_token) {
+                Ok(ch) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/youtube/disconnect") => {
+            ctx.youtube.disconnect_auth();
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
+        }
+
+        ("GET", "/api/youtube/channel") => {
+            match ctx.youtube.get_channel_info() {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/youtube/channel") => {
+            let body: Value = parse_body_json(&req.body);
+            match ctx.youtube.update_channel_info(&body) {
+                Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/youtube/chat/send") => {
+            let body: Value = parse_body_json(&req.body);
+            let msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("");
+            match ctx.youtube.send_chat_message(msg) {
+                Ok(()) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
         _ => {
             let _ = send_json_error(&mut stream, 404, "Ruta no encontrada en ComfyGamers Companion");
         }
     }
+}
+
+fn extract_targets(body: &Value) -> Vec<String> {
+    body.get("targets")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn resolve_target_list(targets: &[String]) -> Vec<&'static str> {
+    if targets.is_empty() || targets.iter().any(|t| t.trim().eq_ignore_ascii_case("all")) {
+        return vec!["twitch", "kick", "youtube"];
+    }
+    let mut out = Vec::new();
+    for t in targets {
+        let norm = crate::state::normalize_platform(t);
+        if !out.contains(&norm) {
+            out.push(norm);
+        }
+    }
+    out
 }
 
 fn parse_body_json(body: &[u8]) -> Value {

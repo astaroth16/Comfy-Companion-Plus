@@ -59,9 +59,11 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
         return Err(format!("Esquema de URL no soportado: {url}"));
     };
 
-    let (authority, path) = match rest.find('/') {
-        Some(idx) => (&rest[..idx], &rest[idx..]),
-        None => (rest, "/"),
+    let (authority, path) = match (rest.find('/'), rest.find('?')) {
+        (Some(slash), Some(q)) if q < slash => (&rest[..q], format!("/{}", &rest[q..])),
+        (Some(slash), _) => (&rest[..slash], rest[slash..].to_string()),
+        (None, Some(q)) => (&rest[..q], format!("/{}", &rest[q..])),
+        (None, None) => (rest, "/".to_string()),
     };
 
     let (host, port) = match authority.rsplit_once(':') {
@@ -78,7 +80,7 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
         secure,
         host,
         port,
-        path: path.to_string(),
+        path,
     })
 }
 
@@ -112,7 +114,7 @@ fn open_session(user_agent: &str) -> Result<WinHttpHandle, String> {
 
 fn shared_http_session() -> Result<&'static WinHttpHandle, String> {
     static SESSION: OnceLock<Result<WinHttpHandle, String>> = OnceLock::new();
-    match SESSION.get_or_init(|| open_session("ComfyGamersCompanion/3.0")) {
+    match SESSION.get_or_init(|| open_session("ComfyGamersCompanion/3.2")) {
         Ok(h) => Ok(h),
         Err(e) => Err(e.clone()),
     }
@@ -251,8 +253,16 @@ impl WinHttpWebSocket {
     }
 
     pub fn connect_with_recv_timeout(url: &str, recv_timeout_ms: i32) -> Result<Self, String> {
+        Self::connect_with_headers_and_timeout(url, &[], recv_timeout_ms)
+    }
+
+    pub fn connect_with_headers_and_timeout(
+        url: &str,
+        headers: &[(&str, &str)],
+        recv_timeout_ms: i32,
+    ) -> Result<Self, String> {
         let parsed = parse_url(url)?;
-        let session = open_session("ComfyGamersCompanion/3.0")?;
+        let session = open_session("ComfyGamersCompanion/3.2")?;
         unsafe {
             let _ = WinHttpSetTimeouts(session.0, 10_000, 10_000, 10_000, recv_timeout_ms);
         }
@@ -288,6 +298,25 @@ impl WinHttpWebSocket {
             return Err("WinHttpOpenRequest WS falló".to_string());
         }
         let req = WinHttpHandle(req_raw);
+
+        if !headers.is_empty() {
+            let mut header_str = String::new();
+            for (k, v) in headers {
+                header_str.push_str(k);
+                header_str.push_str(": ");
+                header_str.push_str(v);
+                header_str.push_str("\r\n");
+            }
+            let w_headers: Vec<u16> = header_str.encode_utf16().collect();
+            unsafe {
+                WinHttpAddRequestHeaders(
+                    req.0,
+                    &w_headers,
+                    WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE,
+                )
+                .map_err(|e| format!("WinHttpAddRequestHeaders WS falló: {e}"))?;
+            }
+        }
 
         unsafe {
             WinHttpSetOption(Some(req.0 as *const c_void), WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, None)

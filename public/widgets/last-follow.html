@@ -151,13 +151,32 @@
       pillBox.className = cls.join(' ');
     }
 
+    const params = new URLSearchParams(location.search);
+    const platformFilter = (params.get('platform') || '').trim().toLowerCase();
+    const usePlatformMap = ['twitch', 'kick', 'youtube'].includes(platformFilter);
+
+    function pickFollower(obj) {
+      if (!obj) return '';
+      if (usePlatformMap) {
+        const byPlat = obj.latestFollowerByPlatform;
+        const val = byPlat && typeof byPlat === 'object' ? (byPlat[platformFilter] || '') : '';
+        if (val) return val;
+        if (platformFilter === 'twitch') return obj.latestFollower || '';
+        return '';
+      }
+      return obj.latestFollower || '';
+    }
+
     window.companionBus.on('init', (data) => {
-      if (data?.state?.latestFollower) updateName(data.state.latestFollower);
+      const f = pickFollower(data?.state);
+      if (f) updateName(f);
+      else if (usePlatformMap) el.textContent = 'Sin follower';
       if (data?.state?.overlayConfig) applyOverlayConfig(data.state.overlayConfig);
     });
 
     window.companionBus.on('label:update', (data) => {
-      if (data?.latestFollower) updateName(data.latestFollower);
+      const f = pickFollower(data);
+      if (f) updateName(f);
     });
 
     window.companionBus.on('overlay:update', (ov) => {

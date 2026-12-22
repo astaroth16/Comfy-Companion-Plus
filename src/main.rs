@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio_viz;
+mod chat_router;
 mod community;
 mod crypto_util;
 mod emotes;
+mod kick_client;
 mod media;
 mod obs_client;
 mod server;
@@ -15,18 +17,22 @@ mod twitch_eventsub;
 mod twitch_irc;
 mod winhttp_client;
 mod ws_hub;
+mod youtube_client;
 mod zip_util;
 
 use crate::audio_viz::AudioViz;
+use crate::chat_router::{ChatRouter, PlatformChatSender};
 use crate::community::CommunityEngine;
 use crate::emotes::EmoteEngine;
+use crate::kick_client::KickClient;
 use crate::obs_client::OBSClient;
 use crate::server::{bind_and_spawn_server, ServerCtx};
 use crate::skins::{ensure_default_skins, scan_skins};
 use crate::state::AppState;
 use crate::twitch_eventsub::TwitchEventSubClient;
-use crate::twitch_irc::TwitchIRCClient;
+use crate::twitch_irc::{TwitchChatSender, TwitchIRCClient};
 use crate::ws_hub::WsHub;
+use crate::youtube_client::YouTubeClient;
 use std::env;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -121,15 +127,40 @@ fn main() {
     let audio_viz = Arc::new(AudioViz::new());
     let community = Arc::new(CommunityEngine::new(Arc::clone(&state)));
     emotes.set_community(Arc::clone(&community));
-    let irc = Arc::new(TwitchIRCClient::new(
+    let chat_router = Arc::new(ChatRouter::new(
         Arc::clone(&state),
         Arc::clone(&emotes),
         Arc::clone(&community),
+    ));
+    let irc = Arc::new(TwitchIRCClient::new(
+        Arc::clone(&state),
+        Arc::clone(&emotes),
+        Arc::clone(&chat_router),
     ));
     let eventsub = Arc::new(TwitchEventSubClient::new(
         Arc::clone(&state),
         Arc::clone(&community),
     ));
+    let kick = Arc::new(KickClient::new(
+        Arc::clone(&state),
+        Arc::clone(&emotes),
+        Arc::clone(&chat_router),
+        Arc::clone(&community),
+    ));
+    let youtube = Arc::new(YouTubeClient::new(
+        Arc::clone(&state),
+        Arc::clone(&emotes),
+        Arc::clone(&chat_router),
+    ));
+    chat_router.register_sender(
+        "twitch",
+        Arc::new(TwitchChatSender::new(Arc::clone(&irc), Arc::clone(&eventsub))),
+    );
+    chat_router.register_sender("kick", Arc::clone(&kick) as Arc<dyn PlatformChatSender>);
+    chat_router.register_sender(
+        "youtube",
+        Arc::clone(&youtube) as Arc<dyn PlatformChatSender>,
+    );
     let obs = Arc::new(OBSClient::new(Arc::clone(&state)));
 
     let ctx = Arc::new(ServerCtx {
@@ -137,8 +168,11 @@ fn main() {
         emotes: Arc::clone(&emotes),
         audio_viz: Arc::clone(&audio_viz),
         community: Arc::clone(&community),
+        chat_router: Arc::clone(&chat_router),
         irc: Arc::clone(&irc),
         eventsub: Arc::clone(&eventsub),
+        kick: Arc::clone(&kick),
+        youtube: Arc::clone(&youtube),
         obs: Arc::clone(&obs),
     });
 
@@ -157,6 +191,8 @@ fn main() {
     irc.spawn();
     obs.spawn();
     eventsub.spawn_if_configured();
+    kick.spawn();
+    youtube.spawn();
 
     if !cli.no_browser && state.config_snapshot().open_dashboard_on_start {
         let dash = state.dashboard_url();

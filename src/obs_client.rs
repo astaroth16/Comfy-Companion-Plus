@@ -532,6 +532,8 @@ impl OBSClient {
 
         let mut mapping = vec![
             ("Chat Twitch", format!("{base_url}/widgets/chat.html"), 500, 800),
+            ("Chat Multicanal", format!("{base_url}/widgets/chat.html"), 500, 800),
+            ("Chat", format!("{base_url}/widgets/chat.html"), 500, 800),
             ("Ultimo Follow", format!("{base_url}/widgets/last-follow.html"), 190, 45),
             ("Ultimo sub", format!("{base_url}/widgets/last-sub.html"), 190, 45),
             (

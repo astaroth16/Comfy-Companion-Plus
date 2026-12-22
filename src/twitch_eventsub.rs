@@ -32,6 +32,11 @@ impl TwitchEventSubClient {
     }
 
     pub fn spawn_if_configured(self: &Arc<Self>) {
+        if !self.state.twitch_enabled() {
+            self.state
+                .update_runtime_status(|st| st.eventsub_connected = false);
+            return;
+        }
         let comp = self.state.companion_snapshot();
         let has_token = comp
             .get("twitchAuth")
@@ -50,6 +55,16 @@ impl TwitchEventSubClient {
                 })
                 .ok();
         }
+    }
+
+    pub fn stop_session(&self) {
+        self.session_gen.fetch_add(1, Ordering::SeqCst);
+        let old_ws = self.active_ws.lock().ok().and_then(|mut g| g.take());
+        if let Some(ws) = old_ws {
+            ws.close();
+        }
+        self.state
+            .update_runtime_status(|st| st.eventsub_connected = false);
     }
 
     pub fn start_device_flow(self: &Arc<Self>, client_id: &str) -> Result<Value, String> {
@@ -794,7 +809,10 @@ impl TwitchEventSubClient {
     fn connect_loop(&self, initial_url: &str, my_gen: u64) {
         let mut target_url = initial_url.to_string();
         let mut is_reconnect = false;
-        while !self.state.is_shutdown() && self.session_gen.load(Ordering::SeqCst) == my_gen {
+        while !self.state.is_shutdown()
+            && self.session_gen.load(Ordering::SeqCst) == my_gen
+            && self.state.twitch_enabled()
+        {
             let comp = self.state.companion_snapshot();
             let client_id = comp
                 .get("twitchAuth")
@@ -1006,6 +1024,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "follow",
+                        "platform": "twitch",
                         "user": user,
                         "message": ""
                     }),
@@ -1024,6 +1043,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "sub",
+                        "platform": "twitch",
                         "user": user,
                         "tier": tier,
                         "months": 1,
@@ -1051,6 +1071,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "resub",
+                        "platform": "twitch",
                         "user": user,
                         "tier": tier,
                         "months": months,
@@ -1069,6 +1090,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "giftsub",
+                        "platform": "twitch",
                         "user": gifter,
                         "count": total,
                         "message": ""
@@ -1091,8 +1113,10 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "cheer",
+                        "platform": "twitch",
                         "user": cheerer,
                         "bits": bits,
+                        "amountDisplay": format!("{bits} Bits"),
                         "message": msg
                     }),
                     true,
@@ -1107,6 +1131,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "raid",
+                        "platform": "twitch",
                         "user": raider,
                         "viewers": viewers,
                         "message": ""
@@ -1133,6 +1158,7 @@ impl TwitchEventSubClient {
                 self.state.dispatch_alert(
                     json!({
                         "type": "redemption",
+                        "platform": "twitch",
                         "user": user,
                         "rewardTitle": reward,
                         "cost": cost,

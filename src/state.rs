@@ -257,6 +257,22 @@ pub struct RuntimeStatus {
     pub obs_scenes: Vec<String>,
     pub emotes_loaded: usize,
     pub emote_counts: (usize, usize, usize),
+    // Kick
+    pub kick_connected: bool,
+    pub kick_authenticated: bool,
+    pub kick_live: bool,
+    pub kick_viewers: u64,
+    pub kick_transport: String,
+    pub kick_error: String,
+    // YouTube
+    pub youtube_connected: bool,
+    pub youtube_authenticated: bool,
+    pub youtube_live: bool,
+    pub youtube_viewers: u64,
+    pub youtube_mode: String,
+    pub youtube_video_id: String,
+    pub youtube_broadcast_title: String,
+    pub youtube_error: String,
 }
 
 struct SharedInner {
@@ -314,9 +330,11 @@ fn default_companion_state(media_dir: &Path) -> Value {
         "channel": "comfygamers",
         "channelId": "27358087",
         "latestFollower": "ComfyViewer",
+        "latestFollowerByPlatform": { "twitch": "ComfyViewer", "kick": "", "youtube": "" },
         "latestSubscriber": "NeonSub",
-        "latestCheer": { "user": "PixelHero", "bits": 100 },
-        "latestRaid": { "user": "RetroRaider", "viewers": 25 },
+        "latestSubscriberByPlatform": { "twitch": "NeonSub", "kick": "", "youtube": "" },
+        "latestCheer": { "user": "PixelHero", "bits": 100, "amountDisplay": "100 Bits", "platform": "twitch" },
+        "latestRaid": { "user": "RetroRaider", "viewers": 25, "platform": "twitch" },
         "subGoal": { "current": 15, "target": 30, "title": "META DE SUBS" },
         "followGoal": { "current": 240, "target": 300, "title": "META DE SEGUIDORES" },
         "nowPlaying": {
@@ -339,7 +357,8 @@ fn default_companion_state(media_dir: &Path) -> Value {
             "ttsEnabled": true,
             "ttsMinBits": 100,
             "volume": 0.85,
-            "paused": false
+            "paused": false,
+            "showPlatformBadge": true
         },
         "alertProfiles": {
             "follow": {
@@ -554,11 +573,12 @@ fn default_companion_state(media_dir: &Path) -> Value {
         "chatConfig": {
             "hideMessagesAfterSec": 0,
             "showBadges": true,
+            "showPlatformBadge": true,
             "show7TV": true,
             "showBTTV": true,
             "showFFZ": true,
             "ignoreBots": false,
-            "ignoredUsers": ["streamelements", "nightbot", "moobot"]
+            "ignoredUsers": ["streamelements", "nightbot", "moobot", "kickbot", "botrix"]
         },
         "comboConfig": {
             "minCombo": 2,
@@ -574,11 +594,53 @@ fn default_companion_state(media_dir: &Path) -> Value {
             "cyan": "#00f0ff",
             "bgDark": "rgba(16, 8, 38, 0.82)"
         },
+        "twitchConfig": {
+            "enabled": true
+        },
         "twitchAuth": {
             "clientId": "",
             "accessToken": "",
             "userId": "27358087",
             "login": "comfygamers"
+        },
+        "kickConfig": {
+            "enabled": false,
+            "channel": "",
+            "channelId": "",
+            "chatroomId": "",
+            "broadcasterUserId": "",
+            "pusherKey": "",
+            "pusherCluster": "us2"
+        },
+        "kickAuth": {
+            "clientId": "",
+            "clientSecret": "",
+            "accessToken": "",
+            "refreshToken": "",
+            "expiresAtMs": 0,
+            "userId": "",
+            "username": "",
+            "slug": "",
+            "scopes": []
+        },
+        "youtubeConfig": {
+            "enabled": false,
+            "channelHandle": "",
+            "channelId": "",
+            "videoId": "",
+            "liveChatId": "",
+            "mode": "auto"
+        },
+        "youtubeAuth": {
+            "apiKey": "",
+            "clientId": "",
+            "clientSecret": "",
+            "accessToken": "",
+            "refreshToken": "",
+            "expiresAtMs": 0,
+            "channelId": "",
+            "channelTitle": "",
+            "scopes": []
         },
         "obsConfig": {
             "host": "127.0.0.1",
@@ -1030,6 +1092,19 @@ impl AppState {
         self.inner.lock().map(|g| g.companion.clone()).unwrap_or(Value::Null)
     }
 
+    pub fn twitch_enabled(&self) -> bool {
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|g| {
+                g.companion
+                    .get("twitchConfig")
+                    .and_then(|c| c.get("enabled"))
+                    .and_then(|v| v.as_bool())
+            })
+            .unwrap_or(true)
+    }
+
     pub fn sanitized_companion_state(&self) -> Value {
         let mut st = self.companion_snapshot();
         if let Some(auth) = st.get_mut("twitchAuth").and_then(|v| v.as_object_mut()) {
@@ -1045,6 +1120,17 @@ impl AppState {
                     Value::String("***configured***".to_string()),
                 );
             }
+        }
+        if let Some(auth) = st.get_mut("kickAuth").and_then(|v| v.as_object_mut()) {
+            mask_secret_field(auth, "accessToken", "hasToken");
+            mask_secret_field(auth, "refreshToken", "hasRefreshToken");
+            mask_secret_field(auth, "clientSecret", "hasClientSecret");
+        }
+        if let Some(auth) = st.get_mut("youtubeAuth").and_then(|v| v.as_object_mut()) {
+            mask_secret_field(auth, "accessToken", "hasToken");
+            mask_secret_field(auth, "refreshToken", "hasRefreshToken");
+            mask_secret_field(auth, "clientSecret", "hasClientSecret");
+            mask_secret_field(auth, "apiKey", "hasApiKey");
         }
         if let Some(obs) = st.get_mut("obsConfig").and_then(|v| v.as_object_mut()) {
             let has_pw = obs
@@ -1091,18 +1177,39 @@ impl AppState {
             .unwrap_or_default()
     }
 
+    #[allow(dead_code)]
     pub fn clear_recent_chat(&self, username: Option<&str>) {
+        self.clear_recent_chat_scoped(None, username);
+    }
+
+    pub fn clear_recent_chat_scoped(&self, platform: Option<&str>, username: Option<&str>) {
+        let plat_filter = platform
+            .map(|p| p.trim().to_ascii_lowercase())
+            .filter(|p| !p.is_empty() && p != "all");
+        let user_filter = username
+            .map(|u| u.trim().to_ascii_lowercase())
+            .filter(|u| !u.is_empty());
+
         if let Ok(mut g) = self.inner.lock() {
-            match username.map(|u| u.trim().to_ascii_lowercase()) {
-                Some(u) if !u.is_empty() => {
+            match (plat_filter, user_filter) {
+                (None, None) => g.recent_chat.clear(),
+                (pf, uf) => {
                     g.recent_chat.retain(|m| {
-                        m.get("username")
+                        let m_plat = m
+                            .get("platform")
                             .and_then(|v| v.as_str())
-                            .map(|s| s.to_ascii_lowercase() != u)
-                            .unwrap_or(true)
+                            .unwrap_or("twitch")
+                            .to_ascii_lowercase();
+                        let plat_match = pf.as_ref().map(|p| p == &m_plat).unwrap_or(true);
+                        let m_user = m
+                            .get("username")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_ascii_lowercase();
+                        let user_match = uf.as_ref().map(|u| u == &m_user).unwrap_or(true);
+                        !(plat_match && user_match)
                     });
                 }
-                _ => g.recent_chat.clear(),
             }
         }
     }
@@ -1131,6 +1238,12 @@ impl AppState {
 
     pub fn status_snapshot(&self) -> Value {
         let g = self.inner.lock().unwrap();
+        let twitch_enabled = g
+            .companion
+            .get("twitchConfig")
+            .and_then(|v| v.get("enabled"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
         let channel = g
             .companion
             .get("channel")
@@ -1153,7 +1266,63 @@ impl AppState {
             .unwrap_or(&channel)
             .to_string();
 
+        let kick_cfg = g.companion.get("kickConfig");
+        let kick_auth = g.companion.get("kickAuth");
+        let kick_enabled = kick_cfg
+            .and_then(|c| c.get("enabled"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let kick_channel = kick_cfg
+            .and_then(|c| c.get("channel"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let kick_slug = kick_auth
+            .and_then(|a| a.get("slug"))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&kick_channel)
+            .to_string();
+        let kick_username = kick_auth
+            .and_then(|a| a.get("username"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let kick_has_token = kick_auth
+            .and_then(|a| a.get("accessToken"))
+            .and_then(|v| v.as_str())
+            .map(|s| !s.is_empty())
+            .unwrap_or(false);
+
+        let yt_cfg = g.companion.get("youtubeConfig");
+        let yt_auth = g.companion.get("youtubeAuth");
+        let yt_enabled = yt_cfg
+            .and_then(|c| c.get("enabled"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let yt_handle = yt_cfg
+            .and_then(|c| c.get("channelHandle"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let yt_channel_title = yt_auth
+            .and_then(|a| a.get("channelTitle"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let yt_has_token = yt_auth
+            .and_then(|a| a.get("accessToken"))
+            .and_then(|v| v.as_str())
+            .map(|s| !s.is_empty())
+            .unwrap_or(false);
+        let yt_has_api_key = yt_auth
+            .and_then(|a| a.get("apiKey"))
+            .and_then(|v| v.as_str())
+            .map(|s| !s.is_empty())
+            .unwrap_or(false);
+
         json!({
+            "twitchEnabled": twitch_enabled,
             "ircConnected": g.status.irc_connected,
             "channel": channel,
             "eventSubConnected": g.status.eventsub_connected,
@@ -1168,6 +1337,34 @@ impl AppState {
                 "7tv": g.status.emote_counts.0,
                 "bttv": g.status.emote_counts.1,
                 "ffz": g.status.emote_counts.2
+            },
+            "kick": {
+                "enabled": kick_enabled,
+                "connected": g.status.kick_connected,
+                "authenticated": g.status.kick_authenticated,
+                "hasToken": kick_has_token,
+                "channel": kick_channel,
+                "slug": kick_slug,
+                "username": kick_username,
+                "live": g.status.kick_live,
+                "viewers": g.status.kick_viewers,
+                "transport": g.status.kick_transport,
+                "error": g.status.kick_error
+            },
+            "youtube": {
+                "enabled": yt_enabled,
+                "connected": g.status.youtube_connected,
+                "authenticated": g.status.youtube_authenticated,
+                "hasToken": yt_has_token,
+                "hasApiKey": yt_has_api_key,
+                "channelHandle": yt_handle,
+                "channelTitle": yt_channel_title,
+                "videoId": g.status.youtube_video_id,
+                "broadcastTitle": g.status.youtube_broadcast_title,
+                "live": g.status.youtube_live,
+                "viewers": g.status.youtube_viewers,
+                "mode": g.status.youtube_mode,
+                "error": g.status.youtube_error
             },
             "nowbarConnected": true,
             "nowbarPort": self.bound_port()
@@ -1187,14 +1384,7 @@ impl AppState {
 
     pub fn labels_payload(&self) -> Value {
         let g = self.inner.lock().unwrap();
-        json!({
-            "latestFollower": g.companion.get("latestFollower").cloned().unwrap_or(Value::Null),
-            "latestSubscriber": g.companion.get("latestSubscriber").cloned().unwrap_or(Value::Null),
-            "latestCheer": g.companion.get("latestCheer").cloned().unwrap_or(Value::Null),
-            "latestRaid": g.companion.get("latestRaid").cloned().unwrap_or(Value::Null),
-            "subGoal": g.companion.get("subGoal").cloned().unwrap_or(Value::Null),
-            "followGoal": g.companion.get("followGoal").cloned().unwrap_or(Value::Null)
-        })
+        build_labels_payload(&g.companion)
     }
 
     pub fn dispatch_alert(&self, event_data: Value, update_state: bool) -> Value {
@@ -1211,6 +1401,14 @@ impl AppState {
             if !entry_obj.contains_key("timestamp") {
                 entry_obj.insert("timestamp".to_string(), Value::String(iso_now()));
             }
+            let platform = normalize_platform(
+                entry_obj
+                    .get("platform")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("twitch"),
+            )
+            .to_string();
+            entry_obj.insert("platform".to_string(), Value::String(platform.clone()));
             let entry = Value::Object(entry_obj);
 
             if update_state {
@@ -1239,14 +1437,26 @@ impl AppState {
                     if !ev_user.is_empty() {
                         match ev_type.as_str() {
                             "follow" => {
-                                comp.insert("latestFollower".to_string(), Value::String(ev_user));
+                                comp.insert("latestFollower".to_string(), Value::String(ev_user.clone()));
+                                let by_plat = comp
+                                    .entry("latestFollowerByPlatform")
+                                    .or_insert_with(|| json!({ "twitch": "", "kick": "", "youtube": "" }));
+                                if let Some(m) = by_plat.as_object_mut() {
+                                    m.insert(platform.clone(), Value::String(ev_user));
+                                }
                                 if let Some(fg) = comp.get_mut("followGoal").and_then(|v| v.as_object_mut()) {
                                     let cur = fg.get("current").and_then(|v| v.as_i64()).unwrap_or(0);
                                     fg.insert("current".to_string(), Value::from(cur + 1));
                                 }
                             }
                             "sub" | "resub" | "giftsub" => {
-                                comp.insert("latestSubscriber".to_string(), Value::String(ev_user));
+                                comp.insert("latestSubscriber".to_string(), Value::String(ev_user.clone()));
+                                let by_plat = comp
+                                    .entry("latestSubscriberByPlatform")
+                                    .or_insert_with(|| json!({ "twitch": "", "kick": "", "youtube": "" }));
+                                if let Some(m) = by_plat.as_object_mut() {
+                                    m.insert(platform.clone(), Value::String(ev_user));
+                                }
                                 let count = entry.get("count").and_then(|v| v.as_i64()).unwrap_or(1);
                                 if let Some(sg) = comp.get_mut("subGoal").and_then(|v| v.as_object_mut()) {
                                     let cur = sg.get("current").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -1255,16 +1465,31 @@ impl AppState {
                             }
                             "cheer" => {
                                 let bits = entry.get("bits").and_then(|v| v.as_i64()).unwrap_or(100);
+                                let amount_display = entry
+                                    .get("amountDisplay")
+                                    .and_then(|v| v.as_str())
+                                    .filter(|s| !s.is_empty())
+                                    .map(|s| s.to_string())
+                                    .unwrap_or_else(|| format!("{bits} Bits"));
                                 comp.insert(
                                     "latestCheer".to_string(),
-                                    json!({ "user": ev_user, "bits": bits }),
+                                    json!({
+                                        "user": ev_user,
+                                        "bits": bits,
+                                        "amountDisplay": amount_display,
+                                        "platform": platform
+                                    }),
                                 );
                             }
                             "raid" => {
                                 let viewers = entry.get("viewers").and_then(|v| v.as_i64()).unwrap_or(1);
                                 comp.insert(
                                     "latestRaid".to_string(),
-                                    json!({ "user": ev_user, "viewers": viewers }),
+                                    json!({
+                                        "user": ev_user,
+                                        "viewers": viewers,
+                                        "platform": platform
+                                    }),
                                 );
                             }
                             _ => {}
@@ -1290,14 +1515,7 @@ impl AppState {
                 .get("alertsConfig")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            let labels = json!({
-                "latestFollower": g.companion.get("latestFollower").cloned().unwrap_or(Value::Null),
-                "latestSubscriber": g.companion.get("latestSubscriber").cloned().unwrap_or(Value::Null),
-                "latestCheer": g.companion.get("latestCheer").cloned().unwrap_or(Value::Null),
-                "latestRaid": g.companion.get("latestRaid").cloned().unwrap_or(Value::Null),
-                "subGoal": g.companion.get("subGoal").cloned().unwrap_or(Value::Null),
-                "followGoal": g.companion.get("followGoal").cloned().unwrap_or(Value::Null)
-            });
+            let labels = build_labels_payload(&g.companion);
             let history = g
                 .companion
                 .get("eventHistory")
@@ -1410,4 +1628,40 @@ pub fn iso_now() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format!("{}", secs)
+}
+
+pub fn normalize_platform(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "kick" => "kick",
+        "youtube" | "yt" => "youtube",
+        _ => "twitch",
+    }
+}
+
+fn mask_secret_field(map: &mut Map<String, Value>, field: &str, flag_field: &str) {
+    let has = map
+        .get(field)
+        .and_then(|v| v.as_str())
+        .map(|s| !s.is_empty())
+        .unwrap_or(false);
+    map.insert(flag_field.to_string(), Value::Bool(has));
+    if has {
+        map.insert(
+            field.to_string(),
+            Value::String("***configured***".to_string()),
+        );
+    }
+}
+
+fn build_labels_payload(companion: &Value) -> Value {
+    json!({
+        "latestFollower": companion.get("latestFollower").cloned().unwrap_or(Value::Null),
+        "latestFollowerByPlatform": companion.get("latestFollowerByPlatform").cloned().unwrap_or_else(|| json!({ "twitch": "", "kick": "", "youtube": "" })),
+        "latestSubscriber": companion.get("latestSubscriber").cloned().unwrap_or(Value::Null),
+        "latestSubscriberByPlatform": companion.get("latestSubscriberByPlatform").cloned().unwrap_or_else(|| json!({ "twitch": "", "kick": "", "youtube": "" })),
+        "latestCheer": companion.get("latestCheer").cloned().unwrap_or(Value::Null),
+        "latestRaid": companion.get("latestRaid").cloned().unwrap_or(Value::Null),
+        "subGoal": companion.get("subGoal").cloned().unwrap_or(Value::Null),
+        "followGoal": companion.get("followGoal").cloned().unwrap_or(Value::Null)
+    })
 }

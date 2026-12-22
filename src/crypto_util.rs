@@ -295,6 +295,90 @@ pub fn parse_query(raw: &str) -> HashMap<String, String> {
     map
 }
 
+pub fn base64url_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(((data.len() + 2) / 3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+fn fill_random_bytes(out: &mut [u8]) {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(1);
+    let mut state = [0u8; 32];
+    let mut offset = 0usize;
+    while offset < out.len() {
+        let mut hasher = RandomState::new().build_hasher();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        hasher.write_u128(nanos);
+        hasher.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
+        hasher.write_u32(std::process::id());
+        let h1 = hasher.finish();
+
+        let mut hasher2 = RandomState::new().build_hasher();
+        hasher2.write_u64(h1);
+        hasher2.write_usize(offset);
+        let h2 = hasher2.finish();
+
+        let mut seed = Vec::with_capacity(48);
+        seed.extend_from_slice(&state);
+        seed.extend_from_slice(&h1.to_be_bytes());
+        seed.extend_from_slice(&h2.to_be_bytes());
+        state = sha256(&seed);
+
+        let take = (out.len() - offset).min(state.len());
+        out[offset..offset + take].copy_from_slice(&state[..take]);
+        offset += take;
+    }
+}
+
+pub fn random_token_base64url(num_bytes: usize) -> String {
+    let mut buf = vec![0u8; num_bytes.max(16)];
+    fill_random_bytes(&mut buf);
+    base64url_encode(&buf)
+}
+
+pub fn generate_pkce_pair() -> (String, String) {
+    let verifier = random_token_base64url(48);
+    let challenge = base64url_encode(&sha256(verifier.as_bytes()));
+    (verifier, challenge)
+}
+
+pub fn generate_uuid_v4() -> String {
+    let mut b = [0u8; 16];
+    fill_random_bytes(&mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        b[0], b[1], b[2], b[3],
+        b[4], b[5],
+        b[6], b[7],
+        b[8], b[9],
+        b[10], b[11], b[12], b[13], b[14], b[15]
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,5 +407,31 @@ mod tests {
         let enc = base64_encode(data);
         let dec = base64_decode(&enc).unwrap();
         assert_eq!(dec, data);
+    }
+
+    #[test]
+    fn test_pkce_rfc7636_s256_vector() {
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        let challenge = base64url_encode(&sha256(verifier.as_bytes()));
+        assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        let (v, c) = generate_pkce_pair();
+        assert!(v.len() >= 43 && v.len() <= 128);
+        assert!(!c.contains('=') && !c.contains('+') && !c.contains('/'));
+        assert_eq!(c, base64url_encode(&sha256(v.as_bytes())));
+    }
+
+    #[test]
+    fn test_uuid_v4_format() {
+        let u = generate_uuid_v4();
+        let parts: Vec<&str> = u.split('-').collect();
+        assert_eq!(parts.len(), 5);
+        assert_eq!(parts[0].len(), 8);
+        assert_eq!(parts[1].len(), 4);
+        assert_eq!(parts[2].len(), 4);
+        assert_eq!(parts[3].len(), 4);
+        assert_eq!(parts[4].len(), 12);
+        assert!(parts[2].starts_with('4'));
+        let variant = parts[3].chars().next().unwrap();
+        assert!(matches!(variant, '8' | '9' | 'a' | 'b'));
     }
 }

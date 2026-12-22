@@ -1,9 +1,10 @@
-use crate::community::CommunityEngine;
+use crate::chat_router::{ChatRouter, IncomingChatMsg, PlatformChatSender};
 use crate::emotes::EmoteEngine;
 use crate::state::{now_unix_ms, AppState};
+use crate::twitch_eventsub::TwitchEventSubClient;
 use crate::winhttp_client::WinHttpWebSocket;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -12,32 +13,66 @@ const SYNTH_COLORS: [&str; 8] = [
     "#ff2a85", "#b829ff", "#00f0ff", "#ffb800", "#f472b6", "#a855f7", "#38bdf8", "#fbbf24",
 ];
 
+pub struct TwitchChatSender {
+    irc: Arc<TwitchIRCClient>,
+    eventsub: Arc<TwitchEventSubClient>,
+}
+
+impl TwitchChatSender {
+    pub fn new(irc: Arc<TwitchIRCClient>, eventsub: Arc<TwitchEventSubClient>) -> Self {
+        Self { irc, eventsub }
+    }
+}
+
+impl PlatformChatSender for TwitchChatSender {
+    fn send_message(&self, text: &str) -> Result<(), String> {
+        match self.irc.send_chat_message(text) {
+            Ok(()) => Ok(()),
+            Err(irc_err) if irc_err.contains("reconectando") => {
+                self.eventsub.send_helix_chat_message(text)?;
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn is_send_ready(&self) -> bool {
+        if !self.irc.state.twitch_enabled() {
+            return false;
+        }
+        let comp = self.irc.state.companion_snapshot();
+        comp.get("twitchAuth")
+            .and_then(|a| a.get("accessToken"))
+            .and_then(|v| v.as_str())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
+    }
+}
+
 pub struct TwitchIRCClient {
     state: Arc<AppState>,
     emotes: Arc<EmoteEngine>,
-    community: Arc<CommunityEngine>,
+    chat_router: Arc<ChatRouter>,
     active_ws: Mutex<Option<Arc<WinHttpWebSocket>>>,
     force_anonymous: AtomicBool,
     is_authenticated: AtomicBool,
     reconnect_now: AtomicBool,
-    cooldown_state: Mutex<(u64, HashMap<String, u64>)>,
 }
 
 impl TwitchIRCClient {
     pub fn new(
         state: Arc<AppState>,
         emotes: Arc<EmoteEngine>,
-        community: Arc<CommunityEngine>,
+        chat_router: Arc<ChatRouter>,
     ) -> Self {
         Self {
             state,
             emotes,
-            community,
+            chat_router,
             active_ws: Mutex::new(None),
             force_anonymous: AtomicBool::new(false),
             is_authenticated: AtomicBool::new(false),
             reconnect_now: AtomicBool::new(false),
-            cooldown_state: Mutex::new((0, HashMap::new())),
         }
     }
 
@@ -60,6 +95,9 @@ impl TwitchIRCClient {
     }
 
     pub fn send_chat_message(&self, text: &str) -> Result<(), String> {
+        if !self.state.twitch_enabled() {
+            return Err("Twitch está desactivado en Configuración.".to_string());
+        }
         let comp = self.state.companion_snapshot();
         let has_token = comp
             .get("twitchAuth")
@@ -108,12 +146,30 @@ impl TwitchIRCClient {
             .unwrap_or(&channel)
             .to_string();
         let badges = json!([{ "type": "broadcaster", "label": "STREAMER", "icon": "👑" }]);
-        let _ = self.inject_chat_message(&display, &cleaned, "#ff2a85", badges);
+        let _ = self
+            .chat_router
+            .inject_local_message("twitch", &display, &cleaned, "#ff2a85", badges, false);
         Ok(())
     }
 
     fn run_loop(&self) {
         while !self.state.is_shutdown() {
+            if !self.state.twitch_enabled() {
+                self.is_authenticated.store(false, Ordering::Release);
+                self.state.update_runtime_status(|st| {
+                    if st.irc_connected {
+                        st.irc_connected = false;
+                    }
+                });
+                for _ in 0..8 {
+                    if self.state.is_shutdown() || self.reconnect_now.swap(false, Ordering::Relaxed) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                continue;
+            }
+
             let comp = self.state.companion_snapshot();
             let channel = comp
                 .get("channel")
@@ -139,7 +195,7 @@ impl TwitchIRCClient {
 
             match WinHttpWebSocket::connect_with_recv_timeout("wss://irc-ws.chat.twitch.tv:443", 360_000) {
                 Ok(ws) => {
-                    if self.reconnect_now.swap(false, Ordering::Relaxed) {
+                    if self.reconnect_now.swap(false, Ordering::Relaxed) || !self.state.twitch_enabled() {
                         ws.close();
                         continue;
                     }
@@ -172,7 +228,7 @@ impl TwitchIRCClient {
                         self.is_authenticated.store(authed, Ordering::Release);
                         self.state.update_runtime_status(|st| st.irc_connected = true);
 
-                        while !self.state.is_shutdown() {
+                        while !self.state.is_shutdown() && self.state.twitch_enabled() {
                             match ws.recv_text() {
                                 Ok(Some(raw)) => {
                                     for line in raw.split("\r\n") {
@@ -260,28 +316,23 @@ impl TwitchIRCClient {
                 .cloned()
                 .unwrap_or_else(|| format!("msg-{}", now_unix_ms()));
 
-            let chat_msg = json!({
-                "id": msg_id,
-                "username": login,
-                "displayName": display_name,
-                "color": color,
-                "badges": badges,
-                "rawText": text,
-                "tokens": tokens,
-                "isAction": is_action,
-                "isFirstMessage": tags.get("first-msg").map(|s| s == "1").unwrap_or(false),
-                "isHighlight": tags.get("msg-id").map(|s| s == "highlighted-message").unwrap_or(false)
-            });
-
-            self.state.push_chat_message(chat_msg.clone());
-            self.state.ws_hub.broadcast("chat:message", chat_msg);
-            self.check_soundboard_command(&text, &display_name, &badges);
-            if let Some(reply) = self
-                .community
-                .on_chat_message(&login, &display_name, &text, &tokens, &badges)
-            {
-                let _ = self.send_chat_message(&reply);
-            }
+            let chat_msg = IncomingChatMsg {
+                id: msg_id,
+                platform: "twitch".to_string(),
+                username: login,
+                display_name: display_name.clone(),
+                color,
+                badges,
+                raw_text: text.clone(),
+                tokens,
+                is_action,
+                is_first_message: tags.get("first-msg").map(|s| s == "1").unwrap_or(false),
+                is_highlight: tags
+                    .get("msg-id")
+                    .map(|s| s == "highlighted-message")
+                    .unwrap_or(false),
+            };
+            let _ = self.chat_router.handle_incoming(chat_msg);
 
             if !self.state.is_eventsub_connected() {
                 if let Some(bits) = tags.get("bits").and_then(|b| b.parse::<u64>().ok()) {
@@ -289,8 +340,10 @@ impl TwitchIRCClient {
                         self.state.dispatch_alert(
                             json!({
                                 "type": "cheer",
+                                "platform": "twitch",
                                 "user": display_name,
                                 "bits": bits,
+                                "amountDisplay": format!("{bits} Bits"),
                                 "message": text
                             }),
                             true,
@@ -335,6 +388,7 @@ impl TwitchIRCClient {
                     self.state.dispatch_alert(
                         json!({
                             "type": msg_id,
+                            "platform": "twitch",
                             "user": display_name,
                             "months": months,
                             "tier": tier,
@@ -351,6 +405,7 @@ impl TwitchIRCClient {
                     self.state.dispatch_alert(
                         json!({
                             "type": "giftsub",
+                            "platform": "twitch",
                             "user": display_name,
                             "recipient": recipient,
                             "count": 1,
@@ -367,6 +422,7 @@ impl TwitchIRCClient {
                     self.state.dispatch_alert(
                         json!({
                             "type": "giftsub",
+                            "platform": "twitch",
                             "user": display_name,
                             "count": count,
                             "message": ""
@@ -386,6 +442,7 @@ impl TwitchIRCClient {
                     self.state.dispatch_alert(
                         json!({
                             "type": "raid",
+                            "platform": "twitch",
                             "user": raider,
                             "viewers": viewers,
                             "message": ""
@@ -400,10 +457,12 @@ impl TwitchIRCClient {
                 .split_once("CLEARCHAT ")
                 .and_then(|(_, after)| after.split_once(" :"))
                 .map(|(_, u)| u.trim().to_string());
-            self.state.clear_recent_chat(username.as_deref());
             self.state
-                .ws_hub
-                .broadcast("chat:clear", json!({ "username": username }));
+                .clear_recent_chat_scoped(Some("twitch"), username.as_deref());
+            self.state.ws_hub.broadcast(
+                "chat:clear",
+                json!({ "platform": "twitch", "username": username }),
+            );
         } else if rest.contains(" CLEARMSG ") {
             if let Some(target_id) = tags.get("target-msg-id") {
                 self.state.delete_recent_chat_by_id(target_id);
@@ -421,144 +480,15 @@ impl TwitchIRCClient {
         }
     }
 
-    pub fn inject_chat_message(&self, display_name: &str, text: &str, color: &str, badges: Value) -> Value {
-        let tokens = self.emotes.tokenize(text, "", &self.state);
-        let badges_arr = if badges.is_array() {
-            badges
-        } else {
-            json!([
-                { "type": "broadcaster", "label": "STREAMER", "icon": "👑" },
-                { "type": "vip", "label": "VIP", "icon": "💎" }
-            ])
-        };
-
-        let chat_msg = json!({
-            "id": format!("sim-{}", now_unix_ms()),
-            "username": display_name.to_ascii_lowercase(),
-            "displayName": display_name,
-            "color": color,
-            "badges": badges_arr,
-            "rawText": text,
-            "tokens": tokens,
-            "isAction": false,
-            "isFirstMessage": false,
-            "isHighlight": false
-        });
-
-        self.state.push_chat_message(chat_msg.clone());
-        self.state.ws_hub.broadcast("chat:message", chat_msg.clone());
-        self.check_soundboard_command(text, display_name, &badges_arr);
-        let sim_login = display_name.to_ascii_lowercase();
-        let _ = self
-            .community
-            .on_chat_message(&sim_login, display_name, text, &tokens, &badges_arr);
-        chat_msg
-    }
-
-    fn check_soundboard_command(&self, text: &str, display_name: &str, badges: &Value) {
-        let first_word = text
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if first_word.is_empty() {
-            return;
-        }
-
-        let sb = self.state.soundboard_snapshot();
-        if !sb.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true) {
-            return;
-        }
-        if !sb
-            .get("chatTriggersEnabled")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true)
-        {
-            return;
-        }
-
-        let Some(items) = sb.get("items").and_then(|v| v.as_array()) else {
-            return;
-        };
-        let matched = items.iter().find(|it| {
-            let Some(cmd) = it.get("command").and_then(|v| v.as_str()) else {
-                return false;
-            };
-            let cmd_low = cmd.trim().to_ascii_lowercase();
-            !cmd_low.is_empty() && (cmd_low == first_word || format!("!{cmd_low}") == first_word)
-        });
-        let Some(item) = matched else {
-            return;
-        };
-
-        let mut badge_types = HashSet::new();
-        if let Some(arr) = badges.as_array() {
-            for b in arr {
-                if let Some(t) = b.get("type").and_then(|v| v.as_str()) {
-                    badge_types.insert(t.to_string());
-                }
-            }
-        }
-        let is_broadcaster = badge_types.contains("broadcaster");
-        let is_mod = is_broadcaster || badge_types.contains("moderator");
-        let is_vip = is_mod || badge_types.contains("vip");
-        let is_sub = is_vip || badge_types.contains("subscriber") || badge_types.contains("prime");
-
-        let perm = item
-            .get("permission")
-            .and_then(|v| v.as_str())
-            .unwrap_or("everyone")
-            .to_ascii_lowercase();
-        match perm.as_str() {
-            "broadcaster" if !is_broadcaster => return,
-            "mods" if !is_mod => return,
-            "vip" if !is_vip => return,
-            "subs" if !is_sub => return,
-            _ => {}
-        }
-
-        let now = now_unix_ms();
-        let item_id = item
-            .get("id")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-
-        let global_cd = sb
-            .get("globalCooldownSec")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(3)
-            * 1000;
-        let item_cd = item
-            .get("cooldownSec")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(8)
-            * 1000;
-
-        {
-            let Ok(mut state_guard) = self.cooldown_state.lock() else {
-                return;
-            };
-            if !is_broadcaster {
-                if now.saturating_sub(state_guard.0) < global_cd {
-                    return;
-                }
-                if let Some(&last_it) = state_guard.1.get(&item_id) {
-                    if now.saturating_sub(last_it) < item_cd {
-                        return;
-                    }
-                }
-            }
-            if state_guard.1.len() > 128 {
-                state_guard
-                    .1
-                    .retain(|_, ts| now.saturating_sub(*ts) < 120_000);
-            }
-            state_guard.0 = now;
-            state_guard.1.insert(item_id, now);
-        }
-
-        self.state.dispatch_soundboard(item, display_name, "chat");
+    pub fn inject_chat_message(
+        &self,
+        display_name: &str,
+        text: &str,
+        color: &str,
+        badges: Value,
+    ) -> Value {
+        self.chat_router
+            .inject_local_message("twitch", display_name, text, color, badges, true)
     }
 }
 

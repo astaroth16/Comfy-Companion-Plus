@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>ComfyGamers - Chat Twitch</title>
+  <title>ComfyGamers - Chat Multicanal</title>
   <link rel="stylesheet" href="/shared/theme.css" />
   <style>
     html, body {
@@ -84,6 +84,24 @@
       }
     }
 
+    .platform-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-right: 5px;
+      vertical-align: middle;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .platform-twitch { background: #9146ff; color: #fff; box-shadow: 0 0 6px rgba(145, 70, 255, 0.55); }
+    .platform-kick { background: #53fc18; color: #052e16; box-shadow: 0 0 6px rgba(83, 252, 24, 0.5); }
+    .platform-youtube { background: #ff0033; color: #fff; box-shadow: 0 0 6px rgba(255, 0, 51, 0.55); }
+
     .badges {
       display: inline-flex;
       align-items: center;
@@ -105,20 +123,20 @@
       letter-spacing: 0.4px;
     }
 
-    .badge-broadcaster {
+    .badge-broadcaster, .badge-owner {
       background: linear-gradient(90deg, #ff2a85, #ffb800);
       color: #fff;
       box-shadow: 0 0 8px rgba(255, 42, 133, 0.6);
     }
-    .badge-moderator {
+    .badge-moderator, .badge-staff {
       background: linear-gradient(90deg, #00f0ff, #0284c7);
       color: #04101e;
     }
-    .badge-vip {
+    .badge-vip, .badge-verified, .badge-sub_gifter {
       background: linear-gradient(90deg, #e879f9, #a855f7);
       color: #fff;
     }
-    .badge-subscriber, .badge-prime {
+    .badge-subscriber, .badge-prime, .badge-member, .badge-sponsor, .badge-og, .badge-founder {
       background: rgba(184, 41, 255, 0.35);
       border: 1px solid rgba(255, 184, 0, 0.6);
       color: #ffd700;
@@ -189,6 +207,12 @@
     if (params.get('blur') === '1') document.body.classList.add('use-blur');
     const parsedMax = parseInt(params.get('max'), 10);
     const MAX_MESSAGES = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(parsedMax, 200) : 35;
+    const platformParam = (params.get('platform') || '').trim().toLowerCase();
+    const allowedPlatforms = platformParam && platformParam !== 'all'
+      ? new Set(platformParam.split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
+    let showPlatformBadge = true;
+    const PLATFORM_LABELS = { twitch: 'TW', kick: 'KICK', youtube: 'YT' };
     let hideAfterSec = Number(params.get('hideAfter') || 0);
     if (!Number.isFinite(hideAfterSec) || hideAfterSec < 0) hideAfterSec = 0;
     let pillTimer = null;
@@ -205,6 +229,9 @@
     }
 
     function renderMessage(msg) {
+      const plat = String(msg?.platform || 'twitch').trim().toLowerCase();
+      if (allowedPlatforms && !allowedPlatforms.has(plat)) return;
+
       const msgId = msg?.id ? String(msg.id) : `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       if (msg?.id && wrapper.querySelector(`[data-id="${CSS.escape(msgId)}"]`)) {
         return;
@@ -215,8 +242,17 @@
       if (msg.isHighlight) el.classList.add('highlight');
       if (msg.isFirstMessage) el.classList.add('first-msg');
       el.dataset.id = msgId;
+      el.dataset.platform = plat;
       el.dataset.user = (msg.username || '').toLowerCase();
       el.style.setProperty('--user-color', msg.color || '#ff2a85');
+
+      // Platform badge
+      if (showPlatformBadge) {
+        const pBadge = document.createElement('span');
+        pBadge.className = `platform-badge platform-${plat}`;
+        pBadge.textContent = PLATFORM_LABELS[plat] || plat.toUpperCase().slice(0, 4);
+        el.appendChild(pBadge);
+      }
 
       // Badges
       if (Array.isArray(msg.badges) && msg.badges.length > 0) {
@@ -279,22 +315,50 @@
       }
     }
 
+    function buildConnLabel(data) {
+      const st = data?.status || {};
+      const parts = [];
+      if ((!allowedPlatforms || allowedPlatforms.has('twitch')) && st.twitchEnabled !== false) {
+        parts.push(`Twitch #${st.channel || data?.state?.channel || 'twitch'}`);
+      }
+      if ((!allowedPlatforms || allowedPlatforms.has('kick')) && st.kick?.enabled) {
+        parts.push(`Kick ${st.kick.slug || st.kick.channel || ''}`.trim());
+      }
+      if ((!allowedPlatforms || allowedPlatforms.has('youtube')) && st.youtube?.enabled) {
+        parts.push(`YouTube ${st.youtube.channelHandle || st.youtube.videoId || ''}`.trim());
+      }
+      if (parts.length === 0) return '💬 Chat Multicanal conectado — esperando mensajes...';
+      return `💬 ${parts.join(' · ')} — esperando mensajes...`;
+    }
+
     window.companionBus.on('init', (data) => {
       if (data?.state?.chatConfig?.hideMessagesAfterSec !== undefined) {
         if (!params.has('hideAfter')) {
           hideAfterSec = Number(data.state.chatConfig.hideMessagesAfterSec || 0);
         }
       }
+      if (data?.state?.chatConfig?.showPlatformBadge !== undefined) {
+        showPlatformBadge = data.state.chatConfig.showPlatformBadge !== false;
+      }
       if (Array.isArray(data?.recentChat) && data.recentChat.length > 0) {
         for (const msg of data.recentChat) {
           renderMessage(msg);
         }
-      } else if (connPill && wrapper.children.length === 0) {
-        const ch = data?.status?.channel || data?.state?.channel || 'twitch';
-        connPill.textContent = `💬 Chat #${ch} conectado — esperando mensajes...`;
+      }
+      if (connPill && wrapper.children.length === 0) {
+        connPill.textContent = buildConnLabel(data);
         connPill.classList.remove('hidden');
         clearTimeout(pillTimer);
         pillTimer = setTimeout(hideConnPill, 7000);
+      }
+    });
+
+    window.companionBus.on('config:update', (cfg) => {
+      if (cfg?.chatConfig?.showPlatformBadge !== undefined) {
+        showPlatformBadge = cfg.chatConfig.showPlatformBadge !== false;
+      }
+      if (cfg?.chatConfig?.hideMessagesAfterSec !== undefined && !params.has('hideAfter')) {
+        hideAfterSec = Number(cfg.chatConfig.hideMessagesAfterSec || 0);
       }
     });
 
@@ -309,14 +373,13 @@
       renderMessage(msg);
     });
 
-    window.companionBus.on('chat:clear', ({ username }) => {
-      if (!username) {
-        for (const child of Array.from(wrapper.children)) disposeMsgEl(child);
-      } else {
-        const u = username.toLowerCase();
-        for (const child of Array.from(wrapper.children)) {
-          if (child.dataset.user === u) disposeMsgEl(child);
-        }
+    window.companionBus.on('chat:clear', ({ username, platform } = {}) => {
+      const pFilter = platform && platform !== 'all' ? String(platform).toLowerCase() : '';
+      const uFilter = username ? String(username).toLowerCase() : '';
+      for (const child of Array.from(wrapper.children)) {
+        const matchP = !pFilter || child.dataset.platform === pFilter;
+        const matchU = !uFilter || child.dataset.user === uFilter;
+        if (matchP && matchU) disposeMsgEl(child);
       }
     });
 

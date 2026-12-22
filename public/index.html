@@ -1637,6 +1637,24 @@
       border-color: var(--px-danger);
       color: var(--px-text);
     }
+    .plat-tag {
+      display: inline-flex;
+      align-items: center;
+      font-family: 'Silkscreen', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .plat-tw { background: #9146ff; color: #fff; }
+    .plat-kick { background: #53fc18; color: #052e16; }
+    .plat-yt { background: #ff0033; color: #fff; }
+    .status-pill.clickable { cursor: pointer; }
+    .status-pill.clickable:hover { border-color: var(--px-info); }
+    .stream-subtab-pane { display: none; flex-direction: column; gap: 10px; }
+    .stream-subtab-pane.active { display: flex; }
   </style>
 </head>
 <body data-ui-skin="pixelart" data-ui-palette="rpg">
@@ -1658,8 +1676,8 @@
           </svg>
         </div>
         <div>
-          <h1>COMFYGAMERS COMPANION v3.0</h1>
-          <p>Estudio 16-Bit Local: OBS + Twitch + Alertas + Soundboard + NowBar SMTC</p>
+          <h1>COMFYGAMERS COMPANION v3.2 ALPHA</h1>
+          <p>Estudio 16-Bit Local: OBS + Twitch + Kick + YouTube + Alertas + Soundboard + NowBar SMTC</p>
         </div>
       </div>
 
@@ -1690,11 +1708,19 @@
             <option value="aero-sky">Aero Sky (Claro)</option>
           </select>
         </div>
-        <div class="status-pill">
+        <div class="status-pill clickable" onclick="switchTab('tab-settings', document.getElementById('nav-tab-settings'))" title="Configurar Twitch">
           <span id="dot-irc" class="dot"></span>
-          <span id="txt-irc">Chat Twitch: Conectando...</span>
+          <span id="txt-irc">Twitch: Conectando...</span>
         </div>
-        <div class="status-pill">
+        <div class="status-pill clickable" onclick="switchTab('tab-settings', document.getElementById('nav-tab-settings'))" title="Configurar Kick">
+          <span id="dot-kick" class="dot"></span>
+          <span id="txt-kick">Kick: Desactivado</span>
+        </div>
+        <div class="status-pill clickable" onclick="switchTab('tab-settings', document.getElementById('nav-tab-settings'))" title="Configurar YouTube Live">
+          <span id="dot-yt" class="dot"></span>
+          <span id="txt-yt">YouTube: Desactivado</span>
+        </div>
+        <div class="status-pill clickable" onclick="switchTab('tab-settings', document.getElementById('nav-tab-settings'))" title="Configurar OBS WebSocket">
           <span id="dot-obs" class="dot"></span>
           <span id="txt-obs">OBS WebSocket: Conectando...</span>
         </div>
@@ -1801,12 +1827,20 @@
               <button class="btn-gold" onclick="triggerComboTest()">🎉 Test Combo Emotes</button>
             </div>
             <div class="form-row">
+              <div class="field" style="max-width:170px;">
+                <label>Plataforma Simulada</label>
+                <select id="test-platform">
+                  <option value="twitch">Twitch</option>
+                  <option value="kick">Kick</option>
+                  <option value="youtube">YouTube</option>
+                </select>
+              </div>
               <div class="field">
                 <label>Usuario de Prueba</label>
                 <input type="text" id="test-user" value="CyberSamurai99" />
               </div>
-              <div class="field">
-                <label>Mensaje de Usuario Opcional (Solo si querés simular mensaje en Sub/Resub/Bits/Canje o Chat)</label>
+              <div class="field" style="flex:2;">
+                <label>Mensaje de Usuario Opcional (Sub/Resub/Bits/KICKs/SuperChat/Canje o Chat)</label>
                 <input type="text" id="test-msg" value="" placeholder="Vacío = solo lee la plantilla de subtítulo de la alerta" />
               </div>
             </div>
@@ -1841,23 +1875,25 @@
             </div>
           </section>
 
-          <!-- Twitch Live Control Center -->
+          <!-- Multi-Platform Live Control Center -->
           <section class="card" id="twitch-live-panel">
             <div class="card-header">
-              <div class="card-title">🎮 CONTROL DE TWITCH EN VIVO (CHAT, STREAM Y MODERACIÓN)</div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span id="tw-live-status" class="tw-live-pill">⚫ Sin verificar</span>
-                <button style="padding:5px 10px; font-size:11.5px;" onclick="loadTwitchChannel()">🔄 Cargar de Twitch</button>
+              <div class="card-title">🎮 CONTROL MULTICANAL EN VIVO (TWITCH • KICK • YOUTUBE)</div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span id="tw-live-status" class="tw-live-pill">TW ⚫</span>
+                <span id="kick-live-status" class="tw-live-pill">KICK ⚫</span>
+                <span id="yt-live-status" class="tw-live-pill">YT ⚫</span>
+                <button style="padding:5px 10px; font-size:11.5px;" onclick="loadTwitchChannel()">🔄 Cargar Twitch</button>
               </div>
             </div>
 
             <div class="form-row">
               <div class="field" style="flex:2;">
-                <label>💬 Enviar mensaje o anuncio al Chat de Twitch</label>
-                <input type="text" id="tw-chat-msg" placeholder="Escribe un mensaje o anuncio para tu chat..." onkeydown="if(event.key==='Enter') sendTwitchChat()" />
+                <label>💬 Enviar mensaje o anuncio unificado al chat</label>
+                <input type="text" id="tw-chat-msg" placeholder="Escribe un mensaje o anuncio para tus chats seleccionados..." onkeydown="if(event.key==='Enter') sendMultiChat()" />
               </div>
               <div class="field" style="max-width:160px;">
-                <label>Color anuncio</label>
+                <label>Color anuncio (Twitch)</label>
                 <select id="tw-ann-color">
                   <option value="primary">Principal (Morado)</option>
                   <option value="purple">Violeta</option>
@@ -1867,19 +1903,34 @@
                 </select>
               </div>
             </div>
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:12px;">
+              <span style="color:var(--px-muted); font-weight:700;">Destinos:</span>
+              <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chat-tgt-twitch" checked /> <span class="plat-tag plat-tw">TW</span>Twitch</label>
+              <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chat-tgt-kick" checked /> <span class="plat-tag plat-kick">KICK</span>Kick</label>
+              <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chat-tgt-youtube" checked /> <span class="plat-tag plat-yt">YT</span>YouTube</label>
+            </div>
             <div style="display:flex; flex-wrap:wrap; gap:10px;">
-              <button class="btn-primary" onclick="sendTwitchChat()">💬 Enviar al Chat</button>
-              <button class="btn-gold" onclick="sendTwitchAnnouncement()">📢 Enviar Anuncio</button>
+              <button class="btn-primary" onclick="sendMultiChat()">💬 Enviar al Chat</button>
+              <button class="btn-gold" onclick="sendMultiAnnouncement()">📢 Enviar Anuncio</button>
             </div>
 
-            <!-- Full Twitch Stream Info Editor -->
+            <!-- Multi-Platform Stream Info Editor -->
             <div class="tw-stream-box">
               <div class="tw-stream-header">
                 <div style="font-family:'Silkscreen',monospace; font-size:12px; font-weight:700; color:var(--px-info);">
-                  📺 INFORMACIÓN DEL STREAM (EDICIÓN COMPLETA TWITCH)
+                  📺 INFORMACIÓN DEL STREAM (POR PLATAFORMA O SINCRONIZADA)
                 </div>
-                <span style="font-size:11px; color:var(--px-muted);">Se aplica directo en tu canal de Twitch sin abrir OBS ni Twitch web</span>
+                <span style="font-size:11px; color:var(--px-muted);">Edita Twitch, Kick, YouTube o sincroniza todas en 1 clic</span>
               </div>
+
+              <div class="profile-tabs" id="stream-editor-subtabs">
+                <button type="button" class="profile-tab active" onclick="switchStreamSubtab('twitch', this)">Twitch</button>
+                <button type="button" class="profile-tab" onclick="switchStreamSubtab('kick', this)">Kick</button>
+                <button type="button" class="profile-tab" onclick="switchStreamSubtab('youtube', this)">YouTube</button>
+                <button type="button" class="profile-tab" onclick="switchStreamSubtab('sync', this)">Sincronizar Todas</button>
+              </div>
+
+              <div id="stream-subtab-twitch" class="stream-subtab-pane active">
 
               <!-- Local Presets Bar -->
               <div class="tw-preset-bar">
@@ -1997,11 +2048,110 @@
                 <button class="btn-cyan" onclick="saveTwitchChannel()">💾 Guardar Toda la Información en Twitch</button>
                 <button onclick="loadTwitchChannel()">🔄 Descartar y Recargar de Twitch</button>
               </div>
+              </div><!-- /stream-subtab-twitch -->
+
+              <!-- Kick Stream Info -->
+              <div id="stream-subtab-kick" class="stream-subtab-pane">
+                <div class="field">
+                  <label>🟢 Título del Stream (Kick)</label>
+                  <input type="text" id="kick-stream-title" maxlength="140" placeholder="Título en Kick..." />
+                </div>
+                <div class="field">
+                  <label>🕹️ Categoría / Juego en Kick</label>
+                  <input type="hidden" id="kick-stream-cat-id" value="" />
+                  <div class="tw-cat-search-wrap">
+                    <input type="text" id="kick-stream-cat" placeholder="Buscar categoría en Kick (requiere OAuth)..." oninput="onKickCatSearchInput()" autocomplete="off" />
+                    <div id="kick-cat-dropdown" class="tw-cat-dropdown"></div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>🏷️ Tags personalizados (separados por coma)</label>
+                  <input type="text" id="kick-stream-tags" placeholder="espanol, comfy, retro..." />
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                  <button class="btn-cyan" onclick="saveKickChannel()">💾 Guardar en Kick</button>
+                  <button onclick="loadKickChannel()">🔄 Cargar de Kick</button>
+                </div>
+              </div>
+
+              <!-- YouTube Stream Info -->
+              <div id="stream-subtab-youtube" class="stream-subtab-pane">
+                <div id="yt-broadcast-meta" style="font-size:11.5px; color:var(--px-muted);">Broadcast / Video ID: (sin cargar)</div>
+                <div class="field">
+                  <label>🔴 Título del Directo (YouTube, máx 100)</label>
+                  <input type="text" id="yt-stream-title" maxlength="100" placeholder="Título del directo en YouTube..." />
+                </div>
+                <div class="field">
+                  <label>📝 Descripción</label>
+                  <textarea id="yt-stream-desc" rows="3" placeholder="Descripción del directo..."></textarea>
+                </div>
+                <div class="form-row">
+                  <div class="field">
+                    <label>Categoría</label>
+                    <select id="yt-stream-cat">
+                      <option value="20">Videojuegos (Gaming)</option>
+                      <option value="24">Entretenimiento</option>
+                      <option value="22">Personas y blogs</option>
+                      <option value="10">Música</option>
+                      <option value="28">Ciencia y tecnología</option>
+                      <option value="27">Educación</option>
+                      <option value="23">Comedia</option>
+                      <option value="26">Guías y estilo</option>
+                      <option value="17">Deportes</option>
+                      <option value="25">Noticias y política</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Privacidad</label>
+                    <select id="yt-stream-privacy">
+                      <option value="public">Público</option>
+                      <option value="unlisted">No listado</option>
+                      <option value="private">Privado</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>🏷️ Tags (separados por coma)</label>
+                  <input type="text" id="yt-stream-tags" placeholder="gaming, comfy, directo..." />
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                  <button class="btn-cyan" onclick="saveYouTubeChannel()">💾 Guardar en YouTube</button>
+                  <button onclick="loadYouTubeChannel()">🔄 Cargar de YouTube</button>
+                </div>
+              </div>
+
+              <!-- Cross-Platform Sync -->
+              <div id="stream-subtab-sync" class="stream-subtab-pane">
+                <div class="field">
+                  <label>📺 Título Compartido</label>
+                  <input type="text" id="sync-stream-title" maxlength="100" placeholder="Título para todas las plataformas..." />
+                </div>
+                <div class="field">
+                  <label>🕹️ Juego / Categoría (Twitch y Kick)</label>
+                  <input type="text" id="sync-stream-game" placeholder="Ej: Just Chatting, Valorant..." />
+                </div>
+                <div class="field">
+                  <label>📝 Descripción (YouTube)</label>
+                  <textarea id="sync-stream-desc" rows="2" placeholder="Descripción opcional para YouTube..."></textarea>
+                </div>
+                <div class="field">
+                  <label>🏷️ Etiquetas (separadas por coma)</label>
+                  <input type="text" id="sync-stream-tags" placeholder="espanol, comfy, gameplay..." />
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12px; align-items:center;">
+                  <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="sync-tgt-twitch" checked /> Twitch</label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="sync-tgt-kick" checked /> Kick</label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="sync-tgt-youtube" checked /> YouTube</label>
+                </div>
+                <div>
+                  <button class="btn-gold" onclick="syncAllStreamInfo()">🚀 Sincronizar Stream Info</button>
+                </div>
+              </div>
             </div>
 
             <div style="margin-top:4px; border-top:1px solid var(--px-border); padding-top:10px;">
               <div style="font-size:11px; font-weight:700; color:var(--px-muted); margin-bottom:8px; text-transform:uppercase;">
-                🛡️ Moderación rápida del chat:
+                🛡️ Moderación rápida del chat (Twitch):
               </div>
               <div class="btn-grid">
                 <button id="btn-tw-emote" onclick="toggleTwitchChatSetting('emote_mode')">😊 Solo Emotes</button>
@@ -2014,14 +2164,14 @@
 
             <div class="form-row" style="margin-top:4px;">
               <div class="field">
-                <label>📣 Shoutout a otro streamer</label>
+                <label>📣 Shoutout a otro streamer (usa destinos seleccionados)</label>
                 <div style="display:flex; gap:8px;">
                   <input type="text" id="tw-so-user" placeholder="usuario" />
-                  <button class="btn-gold" onclick="sendTwitchShoutout()">📣 Shoutout</button>
+                  <button class="btn-gold" onclick="sendMultiShoutout()">📣 Shoutout</button>
                 </div>
               </div>
               <div class="field">
-                <label>📌 Marcador de Stream (VOD)</label>
+                <label>📌 Marcador de Stream (VOD Twitch)</label>
                 <div style="display:flex; gap:8px;">
                   <input type="text" id="tw-marker-desc" placeholder="Clip épico / momento..." />
                   <button onclick="createTwitchMarker()">📌 Marcar</button>
@@ -2050,7 +2200,7 @@
             <div class="url-list">
               <div class="url-item">
                 <div class="url-meta">
-                  <span class="url-name">Chat Twitch (500x800)</span>
+                  <span class="url-name">Chat Multicanal (500x800)</span>
                   <span class="url-code" data-widget-path="/widgets/chat.html">http://127.0.0.1:3800/widgets/chat.html</span>
                 </div>
                 <div style="display:flex; gap:6px;">
@@ -2129,6 +2279,9 @@
                 <button onclick="copyUrl('/widgets/chat-stats.html')">Copiar</button>
               </div>
             </div>
+            <div style="margin-top:8px; font-size:11px; color:var(--px-muted); background:var(--px-surface-2); border:1px dashed var(--px-border); padding:7px 10px; border-radius:6px;">
+              💡 Filtro opcional por plataforma en <b>Chat</b>, <b>Alertas</b>, <b>Último Follow</b> y <b>Último Sub</b>: agregá <code>?platform=twitch</code>, <code>?platform=kick</code> o <code>?platform=youtube</code> (o comas: <code>?platform=twitch,kick</code>).
+            </div>
           </section>
 
           <section class="card">
@@ -2177,7 +2330,7 @@
             </div>
 
             <div class="field">
-              <label>Plantilla de Subtítulo (Variables: {user}, {tier}, {months}, {count}, {bits}, {viewers}, {reward})</label>
+              <label>Plantilla de Subtítulo (Variables: {user}, {tier}, {months}, {count}, {bits}, {amount}, {platform}, {viewers}, {reward})</label>
               <input type="text" id="prof-subtitle" oninput="syncTtsTestTextFromSubtitle()" />
             </div>
 
@@ -2774,6 +2927,17 @@
               <textarea id="ov-custom-css" rows="3" placeholder="/* Ejemplo: .alert-card { border-radius: 30px; } */"></textarea>
             </div>
 
+            <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12px;">
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="chk-alert-platform-badge" checked />
+                Mostrar insignia de plataforma en Alertas
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="chk-chat-platform-badge" checked />
+                Mostrar insignia de plataforma en Chat
+              </label>
+            </div>
+
             <button class="btn-primary" onclick="saveOverlayConfig()">
               💾 Aplicar Estilo de Overlays en OBS
             </button>
@@ -3270,7 +3434,7 @@
 
             <div class="form-row">
               <div class="field">
-                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" id="wh-reward-enabled" checked /> Activar por Canje Twitch</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" id="wh-reward-enabled" checked /> Activar por Canje (Twitch / Kick)</label>
                 <input type="text" id="wh-reward-match" placeholder="Nombre exacto de la recompensa (Ej: Girar Ruleta)" />
               </div>
               <div class="field">
@@ -3375,7 +3539,7 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="text" id="ga-manual-user" placeholder="Añadir usuario manualmente..." style="flex:1; min-width:160px;" />
               <button onclick="addGiveawayManual()">➕ Añadir</button>
-              <button class="btn-cyan" onclick="giveawayAction('import_chat')">📥 Importar Chat Activo</button>
+              <button class="btn-cyan" onclick="giveawayAction('import_chat')">📥 Importar Chat Activo (Todas)</button>
               <button onclick="giveawayAction('import_twitch')">📺 Importar Lista Twitch</button>
             </div>
 
@@ -3498,7 +3662,7 @@
     <!-- ==================== TAB 6: CONFIGURACIÓN (PRIVADO) ==================== -->
     <div id="tab-settings" class="tab-pane">
       <div style="margin-bottom:16px; padding:12px 16px; border:2px solid var(--px-danger); background:var(--px-surface-2); border-radius:10px; font-size:13px; color:var(--px-text); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <span>🔒 <b>ZONA PRIVADA DE CONFIGURACIÓN</b> — Evita mostrar esta pestaña en pantalla durante tu stream (contiene tokens de Twitch y contraseña de OBS WebSocket).</span>
+        <span>🔒 <b>ZONA PRIVADA DE CONFIGURACIÓN</b> — Evita mostrar esta pestaña en pantalla durante tu stream (contiene tokens de Twitch, Kick, YouTube y contraseña de OBS WebSocket).</span>
         <button style="padding:6px 12px; font-size:12px;" onclick="switchTab('tab-live', document.querySelector('.nav-tabs .tab-btn'))">↩️ Volver al Panel en Vivo</button>
       </div>
 
@@ -3543,6 +3707,81 @@
               </button>
             </div>
           </section>
+
+          <!-- Kick Connection Card -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">🟢 CONECTAR KICK (CHAT EN VIVO, EMOTES Y API)</div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="kick-enabled-chk" onchange="saveKickConfig()" /> Activar Kick
+                </label>
+                <button id="btn-kick-disconnect" class="btn-danger" style="display:none; padding:5px 10px; font-size:11.5px;" onclick="disconnectKick()">🔌 Desconectar</button>
+              </div>
+            </div>
+
+            <div id="kick-auth-status" style="padding:10px 12px; border:1px solid var(--px-border); background:var(--px-surface-2); border-radius:8px; font-size:12.5px; color:var(--px-muted);">
+              Estado: Desactivado. Podés leer chat público solo con tu slug o conectar OAuth 2.1 PKCE para enviar mensajes, editar stream y moderar.
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:12px; color:var(--px-text); font-weight:700;">
+                ⚡ Opción 1 — Solo lectura rápida (SIN crear app en Kick):
+              </div>
+              <div class="form-row">
+                <div class="field" style="flex:2;">
+                  <label>Canal / Slug de Kick (o URL https://kick.com/...)</label>
+                  <input type="text" id="inp-kick-channel" placeholder="Ej: comfygamers" />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button class="btn-primary" onclick="saveKickConfig(true)">💾 Guardar y Conectar Kick</button>
+                </div>
+              </div>
+              <details style="border-top:1px dashed var(--px-border); padding-top:8px;">
+                <summary style="cursor:pointer; font-size:11.5px; color:var(--px-muted);">
+                  🛠️ IDs manuales / Pusher personalizado (solo respaldo si Kick bloquea autodescubrimiento)
+                </summary>
+                <div class="form-row" style="margin-top:8px;">
+                  <div class="field"><label>channelId</label><input type="text" id="inp-kick-channel-id" placeholder="auto" /></div>
+                  <div class="field"><label>chatroomId</label><input type="text" id="inp-kick-chatroom-id" placeholder="auto" /></div>
+                  <div class="field"><label>broadcasterUserId</label><input type="text" id="inp-kick-buid" placeholder="auto" /></div>
+                </div>
+                <div class="form-row">
+                  <div class="field" style="flex:2;"><label>Pusher Key (opcional)</label><input type="text" id="inp-kick-pusher-key" placeholder="Vacío = negociación automática Centrifugo/Pusher" /></div>
+                  <div class="field"><label>Pusher Cluster</label><input type="text" id="inp-kick-pusher-cluster" value="us2" /></div>
+                </div>
+              </details>
+            </div>
+
+            <details style="margin-top:4px; border-top:1px solid var(--px-border); padding-top:10px;">
+              <summary style="cursor:pointer; font-size:12px; font-weight:700; color:var(--px-info);">
+                🔐 Opción 2 — OAuth 2.1 PKCE (Enviar chat, Stream Info y Moderación)
+              </summary>
+              <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+                <div style="font-size:11.5px; color:var(--px-muted); line-height:1.45;">
+                  Configurá en Kick Developers esta Redirect URL exacta (<b>usando localhost, no 127.0.0.1</b>):
+                  <code id="kick-redirect-code" style="color:#53fc18;">http://localhost:3800/auth/kick/callback</code>
+                  <button type="button" style="padding:2px 8px; font-size:11px; margin-left:6px;" onclick="copyKickRedirect()">Copiar URL</button>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label>Kick Client ID</label><input type="text" id="inp-kick-client-id" placeholder="Tu Client ID" /></div>
+                  <div class="field"><label>Kick Client Secret</label><input type="password" id="inp-kick-client-secret" placeholder="Dejar vacío para mantener" /></div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                  <button class="btn-cyan" onclick="startKickOAuth()">🔐 Login 1-Clic con Kick (OAuth PKCE)</button>
+                </div>
+                <div class="form-row" style="border-top:1px dashed var(--px-border); padding-top:8px;">
+                  <div class="field" style="flex:2;">
+                    <label>O pegá un Access Token directo de Kick</label>
+                    <input type="password" id="inp-kick-access-token" placeholder="Access Token de Kick" />
+                  </div>
+                  <div class="field" style="justify-content:flex-end;">
+                    <button class="btn-gold" onclick="saveKickDirectToken()">✅ Conectar Token</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </section>
         </div>
 
         <div class="col-6" style="display:flex; flex-direction:column; gap:20px;">
@@ -3550,7 +3789,12 @@
           <section class="card">
             <div class="card-header">
               <div class="card-title">🔑 CONECTAR CUENTA DE TWITCH (EVENTOS REALES, CHAT Y CONTROL)</div>
-              <button id="btn-tw-disconnect" class="btn-danger" style="display:none; padding:5px 10px; font-size:11.5px;" onclick="disconnectTwitch()">🔌 Desconectar</button>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="tw-enabled-chk" checked onchange="toggleTwitchEnabled(this.checked)" /> Activar Twitch
+                </label>
+                <button id="btn-tw-disconnect" class="btn-danger" style="display:none; padding:5px 10px; font-size:11.5px;" onclick="disconnectTwitch()">🔌 Desconectar</button>
+              </div>
             </div>
 
             <div id="tw-auth-status" style="padding:10px 12px; border:1px solid var(--px-border); background:var(--px-surface-2); border-radius:8px; font-size:12.5px; color:var(--px-muted);">
@@ -3596,6 +3840,85 @@
                   <button class="btn-cyan" onclick="startBrowserOAuth()">🔐 Login 1-Clic en Navegador</button>
                   <button onclick="startDeviceAuth()">📱 Device Code</button>
                   <span id="device-code-box" style="font-size:13px; color:var(--sunset-gold); font-weight:700;"></span>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <!-- YouTube Live Connection Card -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">🔴 CONECTAR YOUTUBE LIVE (DUAL: PÚBLICO + DATA API v3)</div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="yt-enabled-chk" onchange="saveYouTubeConfig()" /> Activar YouTube
+                </label>
+                <button id="btn-yt-disconnect" class="btn-danger" style="display:none; padding:5px 10px; font-size:11.5px;" onclick="disconnectYouTube()">🔌 Desconectar</button>
+              </div>
+            </div>
+
+            <div id="yt-auth-status" style="padding:10px 12px; border:1px solid var(--px-border); background:var(--px-surface-2); border-radius:8px; font-size:12.5px; color:var(--px-muted);">
+              Estado: Desactivado. Usa modo público (sin cuota API) o conecta Google OAuth 2.0 PKCE para enviar chat y editar tu directo.
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:12px; color:var(--px-text); font-weight:700;">
+                ⚡ Opción 1 — Público Zero-Quota (Chat, emojis, Super Chats y membresías sin API Key):
+              </div>
+              <div class="form-row">
+                <div class="field" style="flex:2;">
+                  <label>@handle, Channel ID o URL del canal</label>
+                  <input type="text" id="inp-yt-handle" placeholder="Ej: @ComfyGamers o UC..." />
+                </div>
+                <div class="field">
+                  <label>Modo de conexión</label>
+                  <select id="inp-yt-mode">
+                    <option value="auto">Auto (API si hay clave, si no Público)</option>
+                    <option value="public">Solo Público (Zero-Quota)</option>
+                    <option value="api">Solo Data API v3</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field" style="flex:2;">
+                  <label>Video ID o URL de directo (opcional, anula autodescubrimiento)</label>
+                  <input type="text" id="inp-yt-video-id" placeholder="Ej: https://youtube.com/live/..." />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button class="btn-primary" onclick="saveYouTubeConfig(true)">💾 Guardar y Conectar YouTube</button>
+                </div>
+              </div>
+            </div>
+
+            <details style="margin-top:4px; border-top:1px solid var(--px-border); padding-top:10px;">
+              <summary style="cursor:pointer; font-size:12px; font-weight:700; color:var(--px-info);">
+                🔐 Opción 2 — Data API v3 / Google OAuth 2.0 PKCE (Enviar chat, editar título y subs)
+              </summary>
+              <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+                <div class="field">
+                  <label>YouTube Data API Key (opcional, solo lectura oficial)</label>
+                  <input type="password" id="inp-yt-api-key" placeholder="Dejar vacío para mantener / usar modo público" />
+                </div>
+                <div style="font-size:11.5px; color:var(--px-muted); line-height:1.45;">
+                  Redirect URL para Google Cloud Console:
+                  <code id="yt-redirect-code" style="color:#ff5577;">http://127.0.0.1:3800/auth/youtube/callback</code>
+                  <button type="button" style="padding:2px 8px; font-size:11px; margin-left:6px;" onclick="copyUrl('/auth/youtube/callback')">Copiar URL</button>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label>Google Client ID</label><input type="text" id="inp-yt-client-id" placeholder="...apps.googleusercontent.com" /></div>
+                  <div class="field"><label>Google Client Secret</label><input type="password" id="inp-yt-client-secret" placeholder="Dejar vacío para mantener" /></div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                  <button class="btn-cyan" onclick="startYouTubeOAuth()">🔐 Login con Google (YouTube OAuth)</button>
+                </div>
+                <div class="form-row" style="border-top:1px dashed var(--px-border); padding-top:8px;">
+                  <div class="field" style="flex:2;">
+                    <label>O pegá un Access Token directo de Google</label>
+                    <input type="password" id="inp-yt-access-token" placeholder="ya29...." />
+                  </div>
+                  <div class="field" style="justify-content:flex-end;">
+                    <button class="btn-gold" onclick="saveYouTubeDirectToken()">✅ Conectar Token</button>
+                  </div>
                 </div>
               </div>
             </details>
@@ -3757,12 +4080,67 @@
     function renderStatus(status = {}) {
       const dotIrc = document.getElementById('dot-irc');
       const txtIrc = document.getElementById('txt-irc');
-      if (status.ircConnected) {
+      if (status.twitchEnabled === false) {
+        dotIrc.className = 'dot';
+        txtIrc.textContent = 'Twitch: Desactivado';
+      } else if (status.ircConnected) {
         dotIrc.className = 'dot ok';
-        txtIrc.textContent = `Chat #${status.channel || 'comfygamers'} (${status.emotesLoaded || 0} emotes)`;
+        txtIrc.textContent = `Twitch #${status.channel || 'comfygamers'} (${status.emotesLoaded || 0} emotes)`;
       } else {
         dotIrc.className = 'dot warn';
-        txtIrc.textContent = 'Chat Twitch: Reconectando...';
+        txtIrc.textContent = 'Twitch: Reconectando...';
+      }
+
+      const dotKick = document.getElementById('dot-kick');
+      const txtKick = document.getElementById('txt-kick');
+      const k = status.kick || {};
+      if (dotKick && txtKick) {
+        if (!k.enabled) {
+          dotKick.className = 'dot';
+          txtKick.textContent = 'Kick: Desactivado';
+        } else if (k.connected) {
+          dotKick.className = 'dot ok';
+          txtKick.textContent = `Kick ${k.slug || k.channel || ''}${k.transport ? ` (${k.transport})` : ''}`;
+        } else {
+          dotKick.className = 'dot warn';
+          txtKick.textContent = 'Kick: Conectando...';
+        }
+      }
+      const kLive = document.getElementById('kick-live-status');
+      if (kLive) {
+        if (k.live) {
+          kLive.className = 'tw-live-pill live';
+          kLive.textContent = `KICK 🔴 ${k.viewers ?? 0}`;
+        } else {
+          kLive.className = 'tw-live-pill';
+          kLive.textContent = k.enabled ? 'KICK ⚫' : 'KICK OFF';
+        }
+      }
+
+      const dotYt = document.getElementById('dot-yt');
+      const txtYt = document.getElementById('txt-yt');
+      const y = status.youtube || {};
+      if (dotYt && txtYt) {
+        if (!y.enabled) {
+          dotYt.className = 'dot';
+          txtYt.textContent = 'YouTube: Desactivado';
+        } else if (y.connected) {
+          dotYt.className = 'dot ok';
+          txtYt.textContent = `YouTube (${y.mode || 'public'})`;
+        } else {
+          dotYt.className = 'dot warn';
+          txtYt.textContent = y.live === false ? 'YouTube: Offline' : 'YouTube: Conectando...';
+        }
+      }
+      const yLive = document.getElementById('yt-live-status');
+      if (yLive) {
+        if (y.live) {
+          yLive.className = 'tw-live-pill live';
+          yLive.textContent = `YT 🔴 ${y.viewers ?? 0}`;
+        } else {
+          yLive.className = 'tw-live-pill';
+          yLive.textContent = y.enabled ? 'YT ⚫' : 'YT OFF';
+        }
       }
 
       const dotObs = document.getElementById('dot-obs');
@@ -3799,7 +4177,10 @@
 
       const dotEs = document.getElementById('dot-es');
       const txtEs = document.getElementById('txt-es');
-      if (status.eventSubConnected) {
+      if (status.twitchEnabled === false) {
+        dotEs.className = 'dot';
+        txtEs.textContent = 'Twitch EventSub: Pausado';
+      } else if (status.eventSubConnected) {
         dotEs.className = 'dot ok';
         txtEs.textContent = `EventSub + Chat (@${status.login || status.channel || 'twitch'})`;
       } else if (status.hasToken) {
@@ -3811,6 +4192,8 @@
       }
 
       updateTwitchAuthBanner(status, appState?.twitchAuth);
+      updateKickAuthBanner(k, appState?.kickAuth);
+      updateYouTubeAuthBanner(y, appState?.youtubeAuth);
 
       if (Array.isArray(status.scenes) && status.scenes.length > 0) {
         const scenesSig = status.scenes.join('\n') + '||' + (status.currentScene || '');
@@ -3837,8 +4220,49 @@
         document.getElementById('inp-music-title').value = state.nowPlaying.title || '';
         document.getElementById('inp-music-artist').value = state.nowPlaying.artist || '';
       }
+      const twEn = document.getElementById('tw-enabled-chk');
+      if (twEn && document.activeElement !== twEn) {
+        twEn.checked = state.twitchConfig?.enabled !== false;
+      }
       if (state.twitchAuth?.clientId) {
         document.getElementById('inp-client-id').value = state.twitchAuth.clientId;
+      }
+      if (state.kickConfig) {
+        const kc = state.kickConfig;
+        const setIfIdle = (id, val) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = val ?? ''; };
+        const chk = document.getElementById('kick-enabled-chk');
+        if (chk && document.activeElement !== chk) chk.checked = Boolean(kc.enabled);
+        setIfIdle('inp-kick-channel', kc.channel || '');
+        setIfIdle('inp-kick-channel-id', kc.channelId || '');
+        setIfIdle('inp-kick-chatroom-id', kc.chatroomId || '');
+        setIfIdle('inp-kick-buid', kc.broadcasterUserId || '');
+        setIfIdle('inp-kick-pusher-key', kc.pusherKey || '');
+        setIfIdle('inp-kick-pusher-cluster', kc.pusherCluster || 'us2');
+      }
+      if (state.kickAuth) {
+        const ka = state.kickAuth;
+        const cid = document.getElementById('inp-kick-client-id');
+        if (cid && document.activeElement !== cid && ka.clientId) cid.value = ka.clientId;
+        const sec = document.getElementById('inp-kick-client-secret');
+        if (sec) sec.placeholder = ka.hasClientSecret ? 'Guardado (dejar vacío para mantener)' : 'Tu Client Secret';
+      }
+      if (state.youtubeConfig) {
+        const yc = state.youtubeConfig;
+        const setIfIdle = (id, val) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = val ?? ''; };
+        const chk = document.getElementById('yt-enabled-chk');
+        if (chk && document.activeElement !== chk) chk.checked = Boolean(yc.enabled);
+        setIfIdle('inp-yt-handle', yc.channelHandle || yc.channelId || '');
+        setIfIdle('inp-yt-video-id', yc.videoId || '');
+        setSelectSafe(document.getElementById('inp-yt-mode'), yc.mode || 'auto');
+      }
+      if (state.youtubeAuth) {
+        const ya = state.youtubeAuth;
+        const cid = document.getElementById('inp-yt-client-id');
+        if (cid && document.activeElement !== cid && ya.clientId) cid.value = ya.clientId;
+        const sec = document.getElementById('inp-yt-client-secret');
+        if (sec) sec.placeholder = ya.hasClientSecret ? 'Guardado (dejar vacío para mantener)' : 'Tu Client Secret';
+        const ak = document.getElementById('inp-yt-api-key');
+        if (ak) ak.placeholder = ya.hasApiKey ? 'API Key guardada (dejar vacío para mantener)' : 'Dejar vacío para usar modo público';
       }
       if (state.obsConfig) {
         if (state.obsConfig.host) document.getElementById('inp-obs-host').value = state.obsConfig.host;
@@ -3850,7 +4274,17 @@
             : 'Dejar vacío si no tiene clave';
         }
       }
+      const alertPlatChk = document.getElementById('chk-alert-platform-badge');
+      if (alertPlatChk && document.activeElement !== alertPlatChk) {
+        alertPlatChk.checked = state.alertsConfig?.showPlatformBadge !== false;
+      }
+      const chatPlatChk = document.getElementById('chk-chat-platform-badge');
+      if (chatPlatChk && document.activeElement !== chatPlatChk) {
+        chatPlatChk.checked = state.chatConfig?.showPlatformBadge !== false;
+      }
       updateTwitchAuthBanner(null, state.twitchAuth);
+      updateKickAuthBanner(null, state.kickAuth);
+      updateYouTubeAuthBanner(null, state.youtubeAuth);
       if (Array.isArray(state.eventHistory)) {
         renderHistory(state.eventHistory);
       }
@@ -4558,6 +4992,12 @@
         };
         appState.overlayConfig = overlayConfig;
         await apiPost('/api/overlay/config', { overlayConfig });
+        const alertBadge = document.getElementById('chk-alert-platform-badge')?.checked !== false;
+        const chatBadge = document.getElementById('chk-chat-platform-badge')?.checked !== false;
+        await apiPost('/api/state/update', {
+          alertsConfig: { showPlatformBadge: alertBadge },
+          chatConfig: { showPlatformBadge: chatBadge }
+        });
         showToast('Estilo de Overlays actualizado en OBS');
       } catch (err) {
         showToast(err.message || 'Error guardando Overlays', 'error');
@@ -5061,6 +5501,12 @@
     }
 
     // ==================== LIVE ACTIONS ====================
+    const PLAT_TAG_MAP = {
+      twitch: { cls: 'plat-tw', text: 'TW' },
+      kick: { cls: 'plat-kick', text: 'KICK' },
+      youtube: { cls: 'plat-yt', text: 'YT' }
+    };
+
     function renderHistory(list = []) {
       const container = document.getElementById('history-list');
       container.innerHTML = '';
@@ -5069,6 +5515,12 @@
         row.className = 'history-item';
 
         const left = document.createElement('div');
+        const platKey = String(item.platform || 'twitch').toLowerCase();
+        const pInfo = PLAT_TAG_MAP[platKey] || PLAT_TAG_MAP.twitch;
+        const pTag = document.createElement('span');
+        pTag.className = `plat-tag ${pInfo.cls}`;
+        pTag.textContent = pInfo.text;
+
         const typeTag = document.createElement('b');
         typeTag.style.color = 'var(--px-accent)';
         typeTag.textContent = `[${(item.type || 'evt').toUpperCase()}] `;
@@ -5080,6 +5532,7 @@
         msgSmall.style.cssText = 'color:var(--px-muted); display:block;';
         msgSmall.textContent = item.message || '';
 
+        left.appendChild(pTag);
         left.appendChild(typeTag);
         left.appendChild(userSpan);
         left.appendChild(msgSmall);
@@ -5104,21 +5557,33 @@
 
     async function triggerTest(type, fromEditor = false) {
       try {
+        const platform = document.getElementById('test-platform')?.value || 'twitch';
         const user = document.getElementById('test-user').value.trim() || 'CyberSamurai99';
         const userMsg = fromEditor ? '' : document.getElementById('test-msg').value.trim();
 
+        const tierLabel = platform === 'kick'
+          ? 'Kick Sub'
+          : platform === 'youtube'
+            ? 'Miembro Nivel 1'
+            : 'Tier 1';
+        const amountDisplay = platform === 'kick'
+          ? '500 KICKs'
+          : platform === 'youtube'
+            ? '$10.00 USD'
+            : '500 Bits';
+
         const payloads = {
-          follow: { type: 'follow', user, message: '' },
-          sub: { type: 'sub', user, tier: 'Tier 1', months: 1, message: userMsg },
-          resub: { type: 'resub', user, tier: 'Tier 1', months: 6, message: userMsg },
-          giftsub: { type: 'giftsub', user, count: 5, message: '' },
-          cheer: { type: 'cheer', user, bits: 500, message: userMsg },
-          raid: { type: 'raid', user, viewers: 42, message: '' },
-          redemption: { type: 'redemption', user, rewardTitle: 'Modo Synthwave Hidratación', message: userMsg }
+          follow: { type: 'follow', platform, user, message: '' },
+          sub: { type: 'sub', platform, user, tier: tierLabel, months: 1, message: userMsg },
+          resub: { type: 'resub', platform, user, tier: tierLabel, months: 6, message: userMsg },
+          giftsub: { type: 'giftsub', platform, user, count: 5, message: '' },
+          cheer: { type: 'cheer', platform, user, bits: 500, amountDisplay, message: userMsg },
+          raid: { type: 'raid', platform, user, viewers: 42, message: '' },
+          redemption: { type: 'redemption', platform, user, rewardTitle: 'Modo Synthwave Hidratación', message: userMsg }
         };
 
         await apiPost('/api/alerts/trigger', payloads[type] || payloads.follow);
-        showToast(`Alerta (${type.toUpperCase()}) disparada`);
+        showToast(`Alerta ${platform.toUpperCase()} (${type.toUpperCase()}) disparada`);
       } catch (err) {
         showToast(err.message || 'Error disparando alerta', 'error');
       }
@@ -5126,10 +5591,20 @@
 
     async function triggerChatTest() {
       try {
+        const platform = document.getElementById('test-platform')?.value || 'twitch';
         const displayName = document.getElementById('test-user').value.trim() || 'SynthGamer99';
-        const text = document.getElementById('test-msg').value.trim() || '!gg ¡Aguante ComfyGamers! PogChamp catJAM';
-        await apiPost('/api/chat/test', { displayName, text });
-        showToast('Mensaje enviado al Chat (y verificado por Soundboard)');
+        const defaultMsg = platform === 'kick'
+          ? '!gg ¡Tremendo stream en Kick! [emote:37226:KEKW]'
+          : platform === 'youtube'
+            ? '!gg ¡Saludos desde YouTube Live! catJAM'
+            : '!gg ¡Aguante ComfyGamers! PogChamp catJAM';
+        const text = document.getElementById('test-msg').value.trim() || defaultMsg;
+        const color = platform === 'kick' ? '#53fc18' : platform === 'youtube' ? '#ff0033' : '#ff2a85';
+        const badges = platform === 'youtube'
+          ? [{ type: 'member', label: 'MIEMBRO', icon: '⭐' }]
+          : undefined;
+        await apiPost('/api/chat/test', { platform, displayName, text, color, badges });
+        showToast(`Mensaje ${platform.toUpperCase()} enviado al Chat`);
       } catch (err) {
         showToast(err.message || 'Error enviando mensaje de chat', 'error');
       }
@@ -5285,8 +5760,452 @@
           if (d.state) renderAllState(d.state);
           if (d.status) renderStatus(d.status);
         }).catch(() => {});
+      } else if (ev.data && ev.data.type === 'kick-auth-ok') {
+        showToast(`Cuenta Kick @${ev.data.slug || ev.data.username || ''} conectada`);
+        fetch('/api/state').then((r) => r.json()).then((d) => {
+          if (d.state) renderAllState(d.state);
+          if (d.status) renderStatus(d.status);
+        }).catch(() => {});
+      } else if (ev.data && ev.data.type === 'youtube-auth-ok') {
+        showToast(`Cuenta YouTube ${ev.data.channelTitle || ''} conectada`);
+        fetch('/api/state').then((r) => r.json()).then((d) => {
+          if (d.state) renderAllState(d.state);
+          if (d.status) renderStatus(d.status);
+        }).catch(() => {});
       }
     });
+
+    // ==================== MULTIPLATFORM, KICK & YOUTUBE JS ====================
+    function switchStreamSubtab(tab, btn) {
+      document.querySelectorAll('#stream-editor-subtabs .profile-tab').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.stream-subtab-pane').forEach((p) => p.classList.remove('active'));
+      const pane = document.getElementById(`stream-subtab-${tab}`);
+      if (pane) pane.classList.add('active');
+    }
+
+    function getSelectedTargets(prefix) {
+      const targets = [];
+      if (document.getElementById(`${prefix}-twitch`)?.checked) targets.push('twitch');
+      if (document.getElementById(`${prefix}-kick`)?.checked) targets.push('kick');
+      if (document.getElementById(`${prefix}-youtube`)?.checked) targets.push('youtube');
+      return targets;
+    }
+
+    function formatMultiResult(results = {}) {
+      const ok = [];
+      const fail = [];
+      for (const [plat, info] of Object.entries(results || {})) {
+        if (info?.ok) ok.push(plat.toUpperCase());
+        else if (!info?.skipped) fail.push(`${plat.toUpperCase()}: ${info?.error || 'error'}`);
+      }
+      if (ok.length && !fail.length) return `✅ Enviado a ${ok.join(', ')}`;
+      if (ok.length && fail.length) return `⚠️ OK: ${ok.join(', ')} | Error: ${fail.join(' · ')}`;
+      return `❌ ${fail.join(' · ') || 'Ninguna plataforma conectada'}`;
+    }
+
+    async function sendMultiChat() {
+      const inp = document.getElementById('tw-chat-msg');
+      const message = inp.value.trim();
+      if (!message) return;
+      const targets = getSelectedTargets('chat-tgt');
+      if (targets.length === 0) return showToast('Seleccioná al menos una plataforma destino', 'error');
+      try {
+        const res = await fetch('/api/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, targets })
+        }).then((r) => r.json());
+        if (res.ok) inp.value = '';
+        showToast(formatMultiResult(res.results), res.ok ? 'success' : 'error');
+      } catch (err) {
+        showToast(err.message || 'Error enviando mensaje', 'error');
+      }
+    }
+
+    async function sendMultiAnnouncement() {
+      const inp = document.getElementById('tw-chat-msg');
+      const message = inp.value.trim();
+      const color = document.getElementById('tw-ann-color').value;
+      if (!message) return alert('Escribe un texto para el anuncio.');
+      const targets = getSelectedTargets('chat-tgt');
+      if (targets.length === 0) return showToast('Seleccioná al menos una plataforma destino', 'error');
+      try {
+        const res = await fetch('/api/chat/announcement', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, color, targets })
+        }).then((r) => r.json());
+        if (res.ok) inp.value = '';
+        showToast(formatMultiResult(res.results), res.ok ? 'success' : 'error');
+      } catch (err) {
+        showToast(err.message || 'Error enviando anuncio', 'error');
+      }
+    }
+
+    async function sendMultiShoutout() {
+      const inp = document.getElementById('tw-so-user');
+      const target = inp.value.trim();
+      if (!target) return alert('Ingresa el nombre del canal para el Shoutout.');
+      const targets = getSelectedTargets('chat-tgt');
+      if (targets.length === 0) return showToast('Seleccioná al menos una plataforma destino', 'error');
+      try {
+        const res = await fetch('/api/chat/shoutout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target, targets })
+        }).then((r) => r.json());
+        if (res.ok) inp.value = '';
+        showToast(formatMultiResult(res.results), res.ok ? 'success' : 'error');
+      } catch (err) {
+        showToast(err.message || 'Error enviando Shoutout', 'error');
+      }
+    }
+
+    async function toggleTwitchEnabled(enabled) {
+      try {
+        const res = await apiPost('/api/twitch/config', { enabled: Boolean(enabled) });
+        if (res.state) renderAllState(res.state);
+        if (res.status) renderStatus(res.status);
+        showToast(enabled ? 'Twitch activado' : 'Twitch desactivado');
+      } catch (err) {
+        showToast(err.message || 'Error actualizando Twitch', 'error');
+      }
+    }
+
+    function updateKickAuthBanner(kStatus, kAuth) {
+      const banner = document.getElementById('kick-auth-status');
+      const btnDisc = document.getElementById('btn-kick-disconnect');
+      if (!banner) return;
+      const enabled = Boolean(kStatus?.enabled ?? appState?.kickConfig?.enabled);
+      const hasTok = Boolean(kStatus?.hasToken || kAuth?.hasToken);
+      const connected = Boolean(kStatus?.connected);
+      const slug = kStatus?.slug || kAuth?.slug || appState?.kickConfig?.channel || '';
+      const transport = kStatus?.transport || '';
+      const err = kStatus?.error || '';
+      if (hasTok) {
+        banner.style.borderColor = '#53fc18';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `✅ Kick OAuth conectado (@${slug || kAuth?.username || 'kick'})${connected ? ` • Chat en vivo (${transport || 'realtime'})` : ''}`;
+        if (btnDisc) btnDisc.style.display = 'inline-flex';
+      } else if (enabled && connected) {
+        banner.style.borderColor = 'var(--px-accent-2)';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `🟢 Leyendo chat público de Kick (${slug || 'canal'}) vía ${transport || 'realtime'}. Conecta OAuth para enviar mensajes y editar tu stream.`;
+        if (btnDisc) btnDisc.style.display = 'none';
+      } else if (enabled && err) {
+        banner.style.borderColor = 'var(--px-danger)';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `⚠️ ${err}`;
+        if (btnDisc) btnDisc.style.display = 'none';
+      } else {
+        banner.style.borderColor = 'var(--px-border)';
+        banner.style.color = 'var(--px-muted)';
+        banner.textContent = enabled
+          ? 'Estado: Kick activado — conectando...'
+          : 'Estado: Desactivado. Podés leer chat público solo con tu slug o conectar OAuth 2.1 PKCE para enviar mensajes, editar stream y moderar.';
+        if (btnDisc) btnDisc.style.display = 'none';
+      }
+    }
+
+    async function saveKickConfig(forceEnable = false) {
+      try {
+        const enabledEl = document.getElementById('kick-enabled-chk');
+        const enabled = forceEnable ? true : Boolean(enabledEl?.checked);
+        if (enabledEl) enabledEl.checked = enabled;
+        const payload = {
+          enabled,
+          channel: document.getElementById('inp-kick-channel')?.value.trim() || '',
+          channelId: document.getElementById('inp-kick-channel-id')?.value.trim() || '',
+          chatroomId: document.getElementById('inp-kick-chatroom-id')?.value.trim() || '',
+          broadcasterUserId: document.getElementById('inp-kick-buid')?.value.trim() || '',
+          pusherKey: document.getElementById('inp-kick-pusher-key')?.value.trim() || '',
+          pusherCluster: document.getElementById('inp-kick-pusher-cluster')?.value.trim() || 'us2',
+          clientId: document.getElementById('inp-kick-client-id')?.value.trim() || '',
+          clientSecret: document.getElementById('inp-kick-client-secret')?.value.trim() || ''
+        };
+        const res = await apiPost('/api/kick/config', payload);
+        const secEl = document.getElementById('inp-kick-client-secret');
+        if (secEl) secEl.value = '';
+        if (res.state) renderAllState(res.state);
+        if (res.status) renderStatus(res.status);
+        showToast(enabled ? 'Configuración de Kick guardada, conectando...' : 'Kick desactivado');
+      } catch (err) {
+        showToast(err.message || 'Error guardando Kick', 'error');
+      }
+    }
+
+    async function copyKickRedirect() {
+      const port = window.location.port || '3800';
+      const url = `http://localhost:${port}/auth/kick/callback`;
+      const ok = await safeCopyText(url);
+      showToast(ok ? 'Redirect URL de Kick copiada' : 'No se pudo copiar', ok ? 'success' : 'error');
+    }
+
+    async function startKickOAuth() {
+      try {
+        const port = window.location.port || '3800';
+        const redirectUri = `http://localhost:${port}/auth/kick/callback`;
+        const clientId = document.getElementById('inp-kick-client-id')?.value.trim() || '';
+        const clientSecret = document.getElementById('inp-kick-client-secret')?.value.trim() || '';
+        const res = await apiPost('/api/kick/oauth/start', { clientId, clientSecret, redirectUri });
+        window.open(res.url, 'kick_oauth', 'width=560,height=720');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function saveKickDirectToken() {
+      try {
+        const accessToken = document.getElementById('inp-kick-access-token')?.value.trim() || '';
+        const res = await apiPost('/api/kick/token', { accessToken });
+        const tokEl = document.getElementById('inp-kick-access-token');
+        if (tokEl) tokEl.value = '';
+        showToast(`Kick @${res.user?.slug || res.user?.username || 'conectado'} validado`);
+        const st = await fetch('/api/state').then((r) => r.json());
+        if (st.state) renderAllState(st.state);
+        if (st.status) renderStatus(st.status);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function disconnectKick() {
+      if (!confirm('¿Desconectar tu cuenta OAuth de Kick?')) return;
+      try {
+        await apiPost('/api/kick/disconnect', {});
+        showToast('Cuenta OAuth de Kick desconectada');
+        const st = await fetch('/api/state').then((r) => r.json());
+        if (st.state) renderAllState(st.state);
+        if (st.status) renderStatus(st.status);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    let kickCatTimer = null;
+    function onKickCatSearchInput() {
+      const inp = document.getElementById('kick-stream-cat');
+      const dd = document.getElementById('kick-cat-dropdown');
+      const hid = document.getElementById('kick-stream-cat-id');
+      if (hid) hid.value = '';
+      if (!inp || !dd) return;
+      if (kickCatTimer) clearTimeout(kickCatTimer);
+      const q = inp.value.trim();
+      kickCatTimer = setTimeout(async () => {
+        try {
+          const data = await fetch(`/api/kick/categories?q=${encodeURIComponent(q)}`).then((r) => r.json());
+          dd.innerHTML = '';
+          if (!data.ok || !Array.isArray(data.categories) || data.categories.length === 0) {
+            dd.style.display = 'none';
+            return;
+          }
+          for (const c of data.categories) {
+            const opt = document.createElement('div');
+            opt.className = 'tw-cat-opt';
+            const sp = document.createElement('span');
+            sp.textContent = c.name || '';
+            opt.appendChild(sp);
+            opt.addEventListener('click', () => {
+              inp.value = c.name || '';
+              if (hid) hid.value = c.id || '';
+              dd.style.display = 'none';
+            });
+            dd.appendChild(opt);
+          }
+          dd.style.display = 'block';
+        } catch {
+          dd.style.display = 'none';
+        }
+      }, 280);
+    }
+
+    async function loadKickChannel() {
+      try {
+        const res = await fetch('/api/kick/channel').then(async (r) => {
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Error cargando canal Kick');
+          return j;
+        });
+        const ch = res.channel || {};
+        document.getElementById('kick-stream-title').value = ch.title || '';
+        document.getElementById('kick-stream-cat').value = ch.category?.name || '';
+        document.getElementById('kick-stream-cat-id').value = ch.category?.id || '';
+        document.getElementById('kick-stream-tags').value = Array.isArray(ch.custom_tags) ? ch.custom_tags.join(', ') : '';
+        showToast('Información cargada desde Kick');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function saveKickChannel() {
+      try {
+        const title = document.getElementById('kick-stream-title').value.trim();
+        const categoryId = document.getElementById('kick-stream-cat-id').value.trim();
+        const categoryName = document.getElementById('kick-stream-cat').value.trim();
+        const tags = document.getElementById('kick-stream-tags').value.split(',').map((s) => s.trim()).filter(Boolean);
+        const payload = { title, custom_tags: tags };
+        if (categoryId) payload.category_id = Number(categoryId);
+        else if (categoryName) payload.categoryName = categoryName;
+        await apiPost('/api/kick/channel', payload);
+        showToast('✅ Información actualizada en Kick');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function updateYouTubeAuthBanner(yStatus, yAuth) {
+      const banner = document.getElementById('yt-auth-status');
+      const btnDisc = document.getElementById('btn-yt-disconnect');
+      if (!banner) return;
+      const enabled = Boolean(yStatus?.enabled ?? appState?.youtubeConfig?.enabled);
+      const hasTok = Boolean(yStatus?.hasToken || yAuth?.hasToken);
+      const connected = Boolean(yStatus?.connected);
+      const mode = yStatus?.mode || appState?.youtubeConfig?.mode || 'auto';
+      const err = yStatus?.error || '';
+      if (hasTok) {
+        banner.style.borderColor = '#ff0033';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `✅ YouTube OAuth conectado (${yStatus?.channelTitle || yAuth?.channelTitle || 'canal'})${connected ? ` • Activo (${mode})` : ''}`;
+        if (btnDisc) btnDisc.style.display = 'inline-flex';
+      } else if (enabled && connected) {
+        banner.style.borderColor = 'var(--px-accent-2)';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `🔴 Leyendo YouTube Live (${yStatus?.videoId || 'en vivo'}) en modo ${mode}. Conecta OAuth para enviar chat y editar tu directo.`;
+        if (btnDisc) btnDisc.style.display = 'none';
+      } else if (enabled && err) {
+        banner.style.borderColor = 'var(--px-danger)';
+        banner.style.color = 'var(--px-text)';
+        banner.textContent = `⚠️ ${err}`;
+        if (btnDisc) btnDisc.style.display = 'none';
+      } else {
+        banner.style.borderColor = 'var(--px-border)';
+        banner.style.color = 'var(--px-muted)';
+        banner.textContent = enabled
+          ? 'Estado: YouTube activado — buscando directo...'
+          : 'Estado: Desactivado. Usa modo público (sin cuota API) o conecta Google OAuth 2.0 PKCE para enviar chat y editar tu directo.';
+        if (btnDisc) btnDisc.style.display = 'none';
+      }
+    }
+
+    async function saveYouTubeConfig(forceEnable = false) {
+      try {
+        const enabledEl = document.getElementById('yt-enabled-chk');
+        const enabled = forceEnable ? true : Boolean(enabledEl?.checked);
+        if (enabledEl) enabledEl.checked = enabled;
+        const payload = {
+          enabled,
+          channelHandle: document.getElementById('inp-yt-handle')?.value.trim() || '',
+          videoId: document.getElementById('inp-yt-video-id')?.value.trim() || '',
+          mode: document.getElementById('inp-yt-mode')?.value || 'auto',
+          apiKey: document.getElementById('inp-yt-api-key')?.value.trim() || '',
+          clientId: document.getElementById('inp-yt-client-id')?.value.trim() || '',
+          clientSecret: document.getElementById('inp-yt-client-secret')?.value.trim() || ''
+        };
+        const res = await apiPost('/api/youtube/config', payload);
+        const secEl = document.getElementById('inp-yt-client-secret');
+        if (secEl) secEl.value = '';
+        const akEl = document.getElementById('inp-yt-api-key');
+        if (akEl) akEl.value = '';
+        if (res.state) renderAllState(res.state);
+        if (res.status) renderStatus(res.status);
+        showToast(enabled ? 'Configuración de YouTube guardada, conectando...' : 'YouTube desactivado');
+      } catch (err) {
+        showToast(err.message || 'Error guardando YouTube', 'error');
+      }
+    }
+
+    async function startYouTubeOAuth() {
+      try {
+        const redirectUri = `${window.location.origin}/auth/youtube/callback`;
+        const clientId = document.getElementById('inp-yt-client-id')?.value.trim() || '';
+        const clientSecret = document.getElementById('inp-yt-client-secret')?.value.trim() || '';
+        const res = await apiPost('/api/youtube/oauth/start', { clientId, clientSecret, redirectUri });
+        window.open(res.url, 'youtube_oauth', 'width=560,height=720');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function saveYouTubeDirectToken() {
+      try {
+        const accessToken = document.getElementById('inp-yt-access-token')?.value.trim() || '';
+        const res = await apiPost('/api/youtube/token', { accessToken });
+        const tokEl = document.getElementById('inp-yt-access-token');
+        if (tokEl) tokEl.value = '';
+        showToast(`YouTube ${res.channel?.channelTitle || 'conectado'} validado`);
+        const st = await fetch('/api/state').then((r) => r.json());
+        if (st.state) renderAllState(st.state);
+        if (st.status) renderStatus(st.status);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function disconnectYouTube() {
+      if (!confirm('¿Desconectar tu cuenta OAuth de Google / YouTube?')) return;
+      try {
+        await apiPost('/api/youtube/disconnect', {});
+        showToast('Cuenta OAuth de YouTube desconectada');
+        const st = await fetch('/api/state').then((r) => r.json());
+        if (st.state) renderAllState(st.state);
+        if (st.status) renderStatus(st.status);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function loadYouTubeChannel() {
+      try {
+        const res = await fetch('/api/youtube/channel').then(async (r) => {
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Error cargando directo de YouTube');
+          return j;
+        });
+        document.getElementById('yt-broadcast-meta').textContent = `Broadcast / Video ID: ${res.videoId || '-'} · ${res.isLive ? 'EN VIVO' : 'Próximo / VOD'}`;
+        document.getElementById('yt-stream-title').value = res.title || '';
+        document.getElementById('yt-stream-desc').value = res.description || '';
+        setSelectSafe(document.getElementById('yt-stream-cat'), res.categoryId || '20');
+        setSelectSafe(document.getElementById('yt-stream-privacy'), res.privacyStatus || 'public');
+        document.getElementById('yt-stream-tags').value = Array.isArray(res.tags) ? res.tags.join(', ') : '';
+        showToast('Información cargada desde YouTube');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function saveYouTubeChannel() {
+      try {
+        const title = document.getElementById('yt-stream-title').value.trim();
+        const description = document.getElementById('yt-stream-desc').value;
+        const categoryId = document.getElementById('yt-stream-cat').value || '20';
+        const privacyStatus = document.getElementById('yt-stream-privacy').value || 'public';
+        const tags = document.getElementById('yt-stream-tags').value.split(',').map((s) => s.trim()).filter(Boolean);
+        await apiPost('/api/youtube/channel', { title, description, categoryId, privacyStatus, tags });
+        showToast('✅ Información actualizada en YouTube');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function syncAllStreamInfo() {
+      const targets = getSelectedTargets('sync-tgt');
+      if (targets.length === 0) return showToast('Seleccioná al menos una plataforma para sincronizar', 'error');
+      const title = document.getElementById('sync-stream-title').value.trim();
+      const game = document.getElementById('sync-stream-game').value.trim();
+      const description = document.getElementById('sync-stream-desc').value;
+      const tags = document.getElementById('sync-stream-tags').value.split(',').map((s) => s.trim()).filter(Boolean);
+      try {
+        const res = await fetch('/api/stream/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, game, description, tags, targets })
+        }).then((r) => r.json());
+        showToast(formatMultiResult(res.results), res.ok ? 'success' : 'error');
+      } catch (err) {
+        showToast(err.message || 'Error sincronizando plataformas', 'error');
+      }
+    }
 
     async function disconnectTwitch() {
       if (!confirm('¿Desconectar tu cuenta de Twitch de este Companion?')) return;
@@ -5680,10 +6599,10 @@
       if (liveEl) {
         if (data?.stream && data.stream.type === 'live') {
           liveEl.className = 'tw-live-pill live';
-          liveEl.textContent = `🔴 EN VIVO • ${data.stream.viewer_count ?? 0} viewers`;
+          liveEl.textContent = `TW 🔴 ${data.stream.viewer_count ?? 0}`;
         } else {
           liveEl.className = 'tw-live-pill';
-          liveEl.textContent = '⚫ OFFLINE';
+          liveEl.textContent = 'TW ⚫';
         }
       }
       if (data?.chatSettings) applyChatSettingsButtons(data.chatSettings);
@@ -6385,11 +7304,16 @@
     // Populate origin-aware widget URLs & initial lazy iframe
     (function initDynamicUrls() {
       const origin = window.location.origin;
+      const port = window.location.port || '3800';
       document.querySelectorAll('[data-widget-path]').forEach((el) => {
         el.textContent = `${origin}${el.dataset.widgetPath}`;
       });
       const redirEl = document.getElementById('tw-redirect-code');
       if (redirEl) redirEl.textContent = `${origin}/auth/twitch/callback`;
+      const kickRedirEl = document.getElementById('kick-redirect-code');
+      if (kickRedirEl) kickRedirEl.textContent = `http://localhost:${port}/auth/kick/callback`;
+      const ytRedirEl = document.getElementById('yt-redirect-code');
+      if (ytRedirEl) ytRedirEl.textContent = `${origin}/auth/youtube/callback`;
       const nbObsUrl = document.getElementById('nb-obs-url');
       if (nbObsUrl) nbObsUrl.value = `${origin}/widget`;
     })();
@@ -6639,7 +7563,15 @@
       for (const e of entries) {
         const chip = document.createElement('span');
         chip.className = 'tw-tag-chip';
-        chip.textContent = `${e.displayName || e.username}${e.weight > 1 ? ` (x${e.weight})` : ''} `;
+        if (e.platform) {
+          const pk = String(e.platform).toLowerCase();
+          const pInfo = PLAT_TAG_MAP[pk] || { cls: 'plat-tw', text: pk.toUpperCase().slice(0, 4) };
+          const pEl = document.createElement('span');
+          pEl.className = `plat-tag ${pInfo.cls}`;
+          pEl.textContent = pInfo.text;
+          chip.appendChild(pEl);
+        }
+        chip.appendChild(document.createTextNode(`${e.displayName || e.username}${e.weight > 1 ? ` (x${e.weight})` : ''} `));
         const xBtn = document.createElement('button');
         xBtn.type = 'button'; xBtn.textContent = '×';
         xBtn.addEventListener('click', () => giveawayAction('remove', { username: e.username }));
