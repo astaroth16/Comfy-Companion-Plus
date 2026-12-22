@@ -385,3 +385,12 @@
 .nb-widget[data-skin="retrowave"][data-opt-horizonstars="false"] .nb-ornaments::after {
   display: none;
 }
+
+/* Vertical 2:3 & 9:16 ornament adjustments */
+.nb-widget[data-skin="retrowave"][data-aspect^="vertical-"] .orn-sun {
+  right: 50%;
+  top: 124px;
+  transform: translate(50%, -50%);
+  width: 150px;
+  height: 150px;
+}

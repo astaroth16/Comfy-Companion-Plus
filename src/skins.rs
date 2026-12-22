@@ -15,13 +15,18 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BUILTIN_IDS: [&str; 6] = [
+const BUILTIN_IDS: [&str; 11] = [
     "retrowave",
     "pixelart",
     "minimalist",
     "frutiger-aero",
     "vinyl-cassette",
     "cyber-sakura",
+    "holo-prism",
+    "arcade-crt",
+    "kawaii-pastel",
+    "tactical-mecha",
+    "lofi-polaroid",
 ];
 
 // Embedded base modular template
@@ -53,6 +58,26 @@ const VC_JS: &str = include_str!("../assets/skins/vinyl-cassette/skin.js");
 const CS_JSON: &str = include_str!("../assets/skins/cyber-sakura/skin.json");
 const CS_CSS: &str = include_str!("../assets/skins/cyber-sakura/style.css");
 const CS_JS: &str = include_str!("../assets/skins/cyber-sakura/skin.js");
+
+const HP_JSON: &str = include_str!("../assets/skins/holo-prism/skin.json");
+const HP_CSS: &str = include_str!("../assets/skins/holo-prism/style.css");
+const HP_JS: &str = include_str!("../assets/skins/holo-prism/skin.js");
+
+const AC_JSON: &str = include_str!("../assets/skins/arcade-crt/skin.json");
+const AC_CSS: &str = include_str!("../assets/skins/arcade-crt/style.css");
+const AC_JS: &str = include_str!("../assets/skins/arcade-crt/skin.js");
+
+const KP_JSON: &str = include_str!("../assets/skins/kawaii-pastel/skin.json");
+const KP_CSS: &str = include_str!("../assets/skins/kawaii-pastel/style.css");
+const KP_JS: &str = include_str!("../assets/skins/kawaii-pastel/skin.js");
+
+const TM_JSON: &str = include_str!("../assets/skins/tactical-mecha/skin.json");
+const TM_CSS: &str = include_str!("../assets/skins/tactical-mecha/style.css");
+const TM_JS: &str = include_str!("../assets/skins/tactical-mecha/skin.js");
+
+const LP_JSON: &str = include_str!("../assets/skins/lofi-polaroid/skin.json");
+const LP_CSS: &str = include_str!("../assets/skins/lofi-polaroid/style.css");
+const LP_JS: &str = include_str!("../assets/skins/lofi-polaroid/skin.js");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkinOptionChoice {
@@ -153,13 +178,18 @@ pub fn ensure_default_skins(skins_dir: &Path, force_overwrite: bool) -> Result<(
     fs::create_dir_all(skins_dir)
         .map_err(|e| format!("No se pudo crear carpeta skins/: {e}"))?;
 
-    let builtin_manifests: [(&str, &str); 6] = [
+    let builtin_manifests: [(&str, &str); 11] = [
         ("retrowave", RW_JSON),
         ("pixelart", PX_JSON),
         ("minimalist", MN_JSON),
         ("frutiger-aero", FA_JSON),
         ("vinyl-cassette", VC_JSON),
         ("cyber-sakura", CS_JSON),
+        ("holo-prism", HP_JSON),
+        ("arcade-crt", AC_JSON),
+        ("kawaii-pastel", KP_JSON),
+        ("tactical-mecha", TM_JSON),
+        ("lofi-polaroid", LP_JSON),
     ];
 
     let mut outdated_builtins: HashSet<&str> = HashSet::new();
@@ -176,7 +206,7 @@ pub fn ensure_default_skins(skins_dir: &Path, force_overwrite: bool) -> Result<(
         }
     }
 
-    let files: [(&str, &str); 21] = [
+    let files: [(&str, &str); 36] = [
         ("_base/template.html", BASE_TEMPLATE_HTML),
         ("_base/base-layout.css", BASE_LAYOUT_CSS),
         ("_base/base-widget.js", BASE_WIDGET_JS),
@@ -198,6 +228,21 @@ pub fn ensure_default_skins(skins_dir: &Path, force_overwrite: bool) -> Result<(
         ("cyber-sakura/skin.json", CS_JSON),
         ("cyber-sakura/style.css", CS_CSS),
         ("cyber-sakura/skin.js", CS_JS),
+        ("holo-prism/skin.json", HP_JSON),
+        ("holo-prism/style.css", HP_CSS),
+        ("holo-prism/skin.js", HP_JS),
+        ("arcade-crt/skin.json", AC_JSON),
+        ("arcade-crt/style.css", AC_CSS),
+        ("arcade-crt/skin.js", AC_JS),
+        ("kawaii-pastel/skin.json", KP_JSON),
+        ("kawaii-pastel/style.css", KP_CSS),
+        ("kawaii-pastel/skin.js", KP_JS),
+        ("tactical-mecha/skin.json", TM_JSON),
+        ("tactical-mecha/style.css", TM_CSS),
+        ("tactical-mecha/skin.js", TM_JS),
+        ("lofi-polaroid/skin.json", LP_JSON),
+        ("lofi-polaroid/style.css", LP_CSS),
+        ("lofi-polaroid/skin.js", LP_JS),
     ];
 
     for (rel, body) in files {
@@ -256,7 +301,12 @@ pub fn scan_skins(skins_dir: &Path) -> Vec<SkinManifest> {
             "frutiger-aero" => 3,
             "vinyl-cassette" => 4,
             "cyber-sakura" => 5,
-            _ => 6,
+            "holo-prism" => 6,
+            "arcade-crt" => 7,
+            "kawaii-pastel" => 8,
+            "tactical-mecha" => 9,
+            "lofi-polaroid" => 10,
+            _ => 11,
         };
         rank(&a.id)
             .cmp(&rank(&b.id))
@@ -636,7 +686,12 @@ mod tests {
                 "minimalist",
                 "frutiger-aero",
                 "vinyl-cassette",
-                "cyber-sakura"
+                "cyber-sakura",
+                "holo-prism",
+                "arcade-crt",
+                "kawaii-pastel",
+                "tactical-mecha",
+                "lofi-polaroid"
             ]
         );
 

@@ -1,5 +1,6 @@
 use crate::crypto_util::{base64_decode, parse_query, percent_decode_path, percent_encode};
 use crate::audio_viz::AudioViz;
+use crate::community::CommunityEngine;
 use crate::emotes::EmoteEngine;
 use crate::media;
 use crate::obs_client::OBSClient;
@@ -35,6 +36,9 @@ const WIDGET_EMOTE_COMBO_HTML: &str = include_str!("../public/widgets/emote-comb
 const WIDGET_MUSIC_HTML: &str = include_str!("../public/widgets/music.html");
 const WIDGET_SOUNDBOARD_HTML: &str = include_str!("../public/widgets/soundboard.html");
 const WIDGET_CUSTOM_OVERLAY_HTML: &str = include_str!("../public/widgets/custom-overlay.html");
+const WIDGET_WHEEL_HTML: &str = include_str!("../public/widgets/wheel.html");
+const WIDGET_GIVEAWAY_HTML: &str = include_str!("../public/widgets/giveaway.html");
+const WIDGET_CHAT_STATS_HTML: &str = include_str!("../public/widgets/chat-stats.html");
 
 const FALLBACK_ARTWORK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <rect width="200" height="200" rx="20" fill="#171923"/>
@@ -48,6 +52,7 @@ pub struct ServerCtx {
     pub state: Arc<AppState>,
     pub emotes: Arc<EmoteEngine>,
     pub audio_viz: Arc<AudioViz>,
+    pub community: Arc<CommunityEngine>,
     pub irc: Arc<TwitchIRCClient>,
     pub eventsub: Arc<TwitchEventSubClient>,
     pub obs: Arc<OBSClient>,
@@ -229,6 +234,7 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
                 "state": ctx.state.sanitized_companion_state(),
                 "status": ctx.state.status_snapshot(),
                 "nowbar": ctx.state.public_payload(),
+                "community": ctx.community.snapshot(),
                 "recentChat": ctx.state.recent_chat_snapshot()
             });
             ctx.state.ws_hub.accept_client(stream, sec_key, init_payload);
@@ -311,6 +317,15 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         }
         ("GET", "/widgets/custom-overlay.html") | ("GET", "/widgets/custom-overlay") => {
             let _ = send_response(&mut stream, 200, "OK", "text/html; charset=utf-8", WIDGET_CUSTOM_OVERLAY_HTML.as_bytes(), &[("Cache-Control", "no-cache")]);
+        }
+        ("GET", "/widgets/wheel.html") | ("GET", "/widgets/wheel") => {
+            let _ = send_response(&mut stream, 200, "OK", "text/html; charset=utf-8", WIDGET_WHEEL_HTML.as_bytes(), &[("Cache-Control", "no-cache")]);
+        }
+        ("GET", "/widgets/giveaway.html") | ("GET", "/widgets/giveaway") => {
+            let _ = send_response(&mut stream, 200, "OK", "text/html; charset=utf-8", WIDGET_GIVEAWAY_HTML.as_bytes(), &[("Cache-Control", "no-cache")]);
+        }
+        ("GET", "/widgets/chat-stats.html") | ("GET", "/widgets/chat-stats") => {
+            let _ = send_response(&mut stream, 200, "OK", "text/html; charset=utf-8", WIDGET_CHAT_STATS_HTML.as_bytes(), &[("Cache-Control", "no-cache")]);
         }
 
         // ==================== NOWBAR MODULAR WIDGET & SKINS ====================
@@ -508,6 +523,7 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             let mut merged = nb.as_object().cloned().unwrap_or_default();
             merged.insert("state".to_string(), ctx.state.sanitized_companion_state());
             merged.insert("status".to_string(), ctx.state.status_snapshot());
+            merged.insert("community".to_string(), ctx.community.snapshot());
             merged.insert(
                 "mediaFiles".to_string(),
                 serde_json::to_value(media::scan_all(&ctx.state)).unwrap_or_else(|_| json!([])),
@@ -720,6 +736,135 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         ("POST", "/api/soundboard/stop") => {
             ctx.state.ws_hub.broadcast("soundboard:stop", json!({}));
             let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
+        }
+
+        // ==================== COMMUNITY, GAMES & STATS API ====================
+        ("GET", "/api/community/state") => {
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": ctx.community.snapshot() }));
+        }
+
+        ("POST", "/api/community/config") => {
+            let body: Value = parse_body_json(&req.body);
+            let section = body.get("section").and_then(|v| v.as_str()).unwrap_or("");
+            let cfg_patch = body.get("config").cloned().unwrap_or_else(|| json!({}));
+            match ctx.community.update_config(section, cfg_patch) {
+                Ok(snap) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap })); }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/community/wheel/spin") => {
+            let body: Value = parse_body_json(&req.body);
+            let triggered_by = body.get("triggeredBy").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).unwrap_or("Streamer (Panel)");
+            match ctx.community.spin_wheel(triggered_by, "dashboard") {
+                Ok((payload, chat_reply)) => {
+                    if let Some(msg) = chat_reply {
+                        if ctx.eventsub.send_helix_chat_message(&msg).is_err() {
+                            let _ = ctx.irc.send_chat_message(&msg);
+                        }
+                    }
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "spin": payload, "community": ctx.community.snapshot() }));
+                }
+                Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+            }
+        }
+
+        ("POST", "/api/community/giveaway/action") => {
+            let body: Value = parse_body_json(&req.body);
+            let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            match action {
+                "open" => {
+                    let snap = ctx.community.set_giveaway_open(true);
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+                }
+                "close" => {
+                    let snap = ctx.community.set_giveaway_open(false);
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+                }
+                "clear" => {
+                    let snap = ctx.community.clear_giveaway();
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+                }
+                "add" => {
+                    let name = body.get("displayName").or_else(|| body.get("username")).and_then(|v| v.as_str()).unwrap_or("");
+                    let is_sub = body.get("isSub").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let is_vip = body.get("isVip").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let snap = ctx.community.add_giveaway_entry_manual(name, is_sub, is_vip);
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+                }
+                "remove" => {
+                    let u = body.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                    let snap = ctx.community.remove_giveaway_entry(u);
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+                }
+                "import_chat" => {
+                    let (snap, added) = ctx.community.import_active_chatters();
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "added": added, "community": snap }));
+                }
+                "import_twitch" => {
+                    match ctx.eventsub.fetch_channel_chatters() {
+                        Ok(list) => {
+                            let (snap, added) = ctx.community.import_external_chatters(&list);
+                            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "added": added, "community": snap }));
+                        }
+                        Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+                    }
+                }
+                "draw" | "reroll" => {
+                    let reroll = action == "reroll";
+                    match ctx.community.draw_giveaway_winner(reroll) {
+                        Ok((payload, chat_reply)) => {
+                            if let Some(msg) = chat_reply {
+                                if ctx.eventsub.send_helix_chat_message(&msg).is_err() {
+                                    let _ = ctx.irc.send_chat_message(&msg);
+                                }
+                            }
+                            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "draw": payload, "community": ctx.community.snapshot() }));
+                        }
+                        Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+                    }
+                }
+                _ => { let _ = send_json_error(&mut stream, 400, "Acción de sorteo inválida"); }
+            }
+        }
+
+        ("POST", "/api/community/points") => {
+            let body: Value = parse_body_json(&req.body);
+            let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("add");
+            if action == "reset_all" {
+                let snap = ctx.community.reset_all_points();
+                let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
+            } else {
+                let u = body.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                let amount = body.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+                let set_exact = action == "set";
+                match ctx.community.adjust_points(u, amount, set_exact) {
+                    Ok(snap) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap })); }
+                    Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
+                }
+            }
+        }
+
+        ("POST", "/api/community/stats/action") => {
+            let body: Value = parse_body_json(&req.body);
+            let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            let snap = match action {
+                "keyword_delta" => {
+                    let id = body.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let delta = body.get("delta").and_then(|v| v.as_i64()).unwrap_or(1);
+                    ctx.community.adjust_keyword(id, delta, false)
+                }
+                "keyword_reset" => {
+                    let id = body.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    ctx.community.adjust_keyword(id, 0, true)
+                }
+                "reset_session" => ctx.community.reset_session_stats(),
+                _ => {
+                    let _ = send_json_error(&mut stream, 400, "Acción de estadísticas inválida");
+                    return;
+                }
+            };
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "community": snap }));
         }
 
         // ==================== ALERTS, CHAT & COMBO TESTS ====================
@@ -1281,6 +1426,7 @@ struct ConfigPatch {
     use_nowbar_widget_in_obs: Option<bool>,
     viz_style: Option<String>,
     viz_position: Option<String>,
+    layout_aspect: Option<String>,
     card_border_effect: Option<String>,
     cover_effect: Option<String>,
     track_transition: Option<String>,
@@ -1340,6 +1486,9 @@ fn handle_update_music_config(stream: &mut TcpStream, state: &AppState, body: &[
         }
         if let Some(v) = &patch.viz_position {
             cfg.viz_position = v.clone();
+        }
+        if let Some(v) = &patch.layout_aspect {
+            cfg.layout_aspect = v.clone();
         }
         if let Some(v) = &patch.card_border_effect {
             cfg.card_border_effect = v.clone();

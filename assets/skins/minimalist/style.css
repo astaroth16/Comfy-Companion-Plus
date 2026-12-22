@@ -281,3 +281,13 @@
     0 6px 18px rgba(0, 0, 0, 0.28),
     0 0 18px color-mix(in srgb, var(--mn-accent) 45%, transparent);
 }
+
+/* Vertical 2:3 & 9:16 ornament adjustments */
+.nb-widget[data-skin="minimalist"][data-aspect^="vertical-"] .orn-accent-bar {
+  left: 22%;
+  right: 22%;
+  top: 8px;
+  bottom: auto;
+  width: auto;
+  height: 3px;
+}

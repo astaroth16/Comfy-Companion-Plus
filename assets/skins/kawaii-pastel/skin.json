@@ -1,0 +1,60 @@
+{
+  "id": "kawaii-pastel",
+  "name": "Kawaii Pastel",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Tarjeta bento pastel suave con patrones gingham/lunares, stickers flotantes, marco grueso y 8 paletas dulces.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 500,
+  "recommended_height": 160,
+  "tags": ["kawaii", "pastel", "cozy", "cute"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Paleta Pastel",
+      "type": "select",
+      "default": "strawberry-milk",
+      "choices": [
+        { "value": "strawberry-milk", "label": "Leche de Fresa" },
+        { "value": "matcha-latte", "label": "Matcha Latte" },
+        { "value": "blueberry-sky", "label": "Arándano Cielo" },
+        { "value": "peach-cream", "label": "Durazno Crema" },
+        { "value": "lavender-bunny", "label": "Lavanda Suave" },
+        { "value": "lemon-soda", "label": "Soda de Limón" },
+        { "value": "mint-choco", "label": "Menta Chocolate" },
+        { "value": "midnight-kawaii", "label": "Kawaii Nocturno" }
+      ]
+    },
+    {
+      "key": "patternStyle",
+      "label": "Patrón de fondo",
+      "type": "select",
+      "default": "polka",
+      "choices": [
+        { "value": "polka", "label": "Lunares suaves" },
+        { "value": "gingham", "label": "Cuadros gingham" },
+        { "value": "plain", "label": "Liso limpio" }
+      ]
+    },
+    {
+      "key": "floatingStickers",
+      "label": "Stickers flotantes (★ ♪ ♡)",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "stickerBorder",
+      "label": "Borde sticker blanco",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "softShadow",
+      "label": "Sombra suave elevada",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

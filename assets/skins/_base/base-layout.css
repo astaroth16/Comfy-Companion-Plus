@@ -498,3 +498,83 @@ body {
   0% { opacity: 0; transform: perspective(400px) rotateX(-65deg); }
   100% { opacity: 1; transform: perspective(400px) rotateX(0deg); }
 }
+
+/* ==================== VERTICAL SIDEBAR FORMATS (2:3 & 9:16) ==================== */
+.nb-widget[data-aspect="vertical-2x3"] .nb-card,
+.nb-widget[data-aspect="vertical-9x16"] .nb-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  padding: 16px 14px;
+  gap: 12px;
+}
+
+.nb-widget[data-aspect="vertical-9x16"] .nb-card {
+  padding: 20px 14px;
+  gap: 16px;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-artwork-wrap {
+  width: 176px !important;
+  height: 176px !important;
+  margin: 6px auto 2px !important;
+}
+
+.nb-widget[data-aspect="vertical-9x16"] .nb-artwork-wrap {
+  width: 168px !important;
+  height: 168px !important;
+  margin: 12px auto 6px !important;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-body,
+.nb-widget[data-aspect="vertical-9x16"] .nb-body {
+  width: 100%;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  gap: 6px;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-header-row,
+.nb-widget[data-aspect="vertical-9x16"] .nb-header-row {
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-visualizer,
+.nb-widget[data-aspect="vertical-9x16"] .nb-visualizer {
+  margin-left: 0 !important;
+  width: 100%;
+  justify-content: center;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-progress-section,
+.nb-widget[data-aspect="vertical-9x16"] .nb-progress-section {
+  width: 100%;
+  margin-top: auto;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-title,
+.nb-widget[data-aspect="vertical-9x16"] .nb-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-title-wrap.nb-is-scrolling .nb-marquee-inner,
+.nb-widget[data-aspect="vertical-9x16"] .nb-title-wrap.nb-is-scrolling .nb-marquee-inner {
+  animation: none !important;
+  transform: none !important;
+}
+
+.nb-widget[data-aspect="vertical-2x3"] .nb-title-wrap,
+.nb-widget[data-aspect="vertical-9x16"] .nb-title-wrap {
+  white-space: normal;
+}

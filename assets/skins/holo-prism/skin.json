@@ -1,0 +1,60 @@
+{
+  "id": "holo-prism",
+  "name": "Holo Prism",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Carta coleccionable holográfica con reflejo prismático, facetas cristalinas, polvo estelar y 8 paletas iridiscentes.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 500,
+  "recommended_height": 162,
+  "tags": ["holo", "prism", "foil", "iridescent"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Paleta Holográfica",
+      "type": "select",
+      "default": "prism-rainbow",
+      "choices": [
+        { "value": "prism-rainbow", "label": "Prisma Arcoíris" },
+        { "value": "cyber-opal", "label": "Ópalo Cyber" },
+        { "value": "aurora-foil", "label": "Aurora Foil" },
+        { "value": "gold-holo", "label": "Edición Oro Holo" },
+        { "value": "rose-quartz", "label": "Cuarzo Rosa" },
+        { "value": "emerald-crystal", "label": "Cristal Esmeralda" },
+        { "value": "obsidian-holo", "label": "Obsidiana Oscura" },
+        { "value": "frost-diamond", "label": "Diamante Escarcha" }
+      ]
+    },
+    {
+      "key": "holoFoil",
+      "label": "Reflejo foil iridiscente",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "facetGrid",
+      "label": "Facetas cristalinas de fondo",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "starDust",
+      "label": "Destellos estelares",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "foilSpeed",
+      "label": "Velocidad del reflejo",
+      "type": "select",
+      "default": "normal",
+      "choices": [
+        { "value": "normal", "label": "Suave" },
+        { "value": "fast", "label": "Dinámica" },
+        { "value": "slow", "label": "Lenta" }
+      ]
+    }
+  ]
+}

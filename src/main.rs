@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio_viz;
+mod community;
 mod crypto_util;
 mod emotes;
 mod media;
@@ -17,6 +18,7 @@ mod ws_hub;
 mod zip_util;
 
 use crate::audio_viz::AudioViz;
+use crate::community::CommunityEngine;
 use crate::emotes::EmoteEngine;
 use crate::obs_client::OBSClient;
 use crate::server::{bind_and_spawn_server, ServerCtx};
@@ -117,14 +119,24 @@ fn main() {
 
     let emotes = Arc::new(EmoteEngine::new());
     let audio_viz = Arc::new(AudioViz::new());
-    let irc = Arc::new(TwitchIRCClient::new(Arc::clone(&state), Arc::clone(&emotes)));
-    let eventsub = Arc::new(TwitchEventSubClient::new(Arc::clone(&state)));
+    let community = Arc::new(CommunityEngine::new(Arc::clone(&state)));
+    emotes.set_community(Arc::clone(&community));
+    let irc = Arc::new(TwitchIRCClient::new(
+        Arc::clone(&state),
+        Arc::clone(&emotes),
+        Arc::clone(&community),
+    ));
+    let eventsub = Arc::new(TwitchEventSubClient::new(
+        Arc::clone(&state),
+        Arc::clone(&community),
+    ));
     let obs = Arc::new(OBSClient::new(Arc::clone(&state)));
 
     let ctx = Arc::new(ServerCtx {
         state: Arc::clone(&state),
         emotes: Arc::clone(&emotes),
         audio_viz: Arc::clone(&audio_viz),
+        community: Arc::clone(&community),
         irc: Arc::clone(&irc),
         eventsub: Arc::clone(&eventsub),
         obs: Arc::clone(&obs),

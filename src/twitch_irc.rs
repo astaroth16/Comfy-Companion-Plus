@@ -1,3 +1,4 @@
+use crate::community::CommunityEngine;
 use crate::emotes::EmoteEngine;
 use crate::state::{now_unix_ms, AppState};
 use crate::winhttp_client::WinHttpWebSocket;
@@ -14,6 +15,7 @@ const SYNTH_COLORS: [&str; 8] = [
 pub struct TwitchIRCClient {
     state: Arc<AppState>,
     emotes: Arc<EmoteEngine>,
+    community: Arc<CommunityEngine>,
     active_ws: Mutex<Option<Arc<WinHttpWebSocket>>>,
     force_anonymous: AtomicBool,
     is_authenticated: AtomicBool,
@@ -22,10 +24,15 @@ pub struct TwitchIRCClient {
 }
 
 impl TwitchIRCClient {
-    pub fn new(state: Arc<AppState>, emotes: Arc<EmoteEngine>) -> Self {
+    pub fn new(
+        state: Arc<AppState>,
+        emotes: Arc<EmoteEngine>,
+        community: Arc<CommunityEngine>,
+    ) -> Self {
         Self {
             state,
             emotes,
+            community,
             active_ws: Mutex::new(None),
             force_anonymous: AtomicBool::new(false),
             is_authenticated: AtomicBool::new(false),
@@ -269,6 +276,12 @@ impl TwitchIRCClient {
             self.state.push_chat_message(chat_msg.clone());
             self.state.ws_hub.broadcast("chat:message", chat_msg);
             self.check_soundboard_command(&text, &display_name, &badges);
+            if let Some(reply) = self
+                .community
+                .on_chat_message(&login, &display_name, &text, &tokens, &badges)
+            {
+                let _ = self.send_chat_message(&reply);
+            }
 
             if !self.state.is_eventsub_connected() {
                 if let Some(bits) = tags.get("bits").and_then(|b| b.parse::<u64>().ok()) {
@@ -435,6 +448,10 @@ impl TwitchIRCClient {
         self.state.push_chat_message(chat_msg.clone());
         self.state.ws_hub.broadcast("chat:message", chat_msg.clone());
         self.check_soundboard_command(text, display_name, &badges_arr);
+        let sim_login = display_name.to_ascii_lowercase();
+        let _ = self
+            .community
+            .on_chat_message(&sim_login, display_name, text, &tokens, &badges_arr);
         chat_msg
     }
 

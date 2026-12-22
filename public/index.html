@@ -1714,6 +1714,7 @@
       <button class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('tab-live', this)">🎛️ Control en Vivo & OBS</button>
       <button class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-editor', this)">🎨 Editor de Alertas y Overlays</button>
       <button class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-soundboard', this)">🔊 Soundboard & Comandos (!chat)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" id="nav-tab-community" onclick="switchTab('tab-community', this)">🎮 Comunidad & Juegos</button>
       <button class="tab-btn" role="tab" aria-selected="false" id="nav-tab-music" onclick="switchTab('tab-music', this)">🎵 Música & Skins (NowBar)</button>
       <button class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-media', this)">📂 Carpetas Locales & Archivos</button>
       <button class="tab-btn" role="tab" aria-selected="false" id="nav-tab-settings" onclick="switchTab('tab-settings', this)">⚙️ Configuración (Privado)</button>
@@ -2105,6 +2106,27 @@
                   <span class="url-code" data-widget-path="/widgets/last-sub.html">http://127.0.0.1:3800/widgets/last-sub.html</span>
                 </div>
                 <button onclick="copyUrl('/widgets/last-sub.html')">Copiar</button>
+              </div>
+              <div class="url-item">
+                <div class="url-meta">
+                  <span class="url-name">Ruleta de la Comunidad (520x520)</span>
+                  <span class="url-code" data-widget-path="/widgets/wheel.html">http://127.0.0.1:3800/widgets/wheel.html</span>
+                </div>
+                <button onclick="copyUrl('/widgets/wheel.html')">Copiar</button>
+              </div>
+              <div class="url-item">
+                <div class="url-meta">
+                  <span class="url-name">Lotería / Sorteo (540x280)</span>
+                  <span class="url-code" data-widget-path="/widgets/giveaway.html">http://127.0.0.1:3800/widgets/giveaway.html</span>
+                </div>
+                <button onclick="copyUrl('/widgets/giveaway.html')">Copiar</button>
+              </div>
+              <div class="url-item">
+                <div class="url-meta">
+                  <span class="url-name">Combos & Palabras Chat (640x260)</span>
+                  <span class="url-code" data-widget-path="/widgets/chat-stats.html">http://127.0.0.1:3800/widgets/chat-stats.html</span>
+                </div>
+                <button onclick="copyUrl('/widgets/chat-stats.html')">Copiar</button>
               </div>
             </div>
           </section>
@@ -2996,6 +3018,15 @@
             </div>
 
             <div class="field">
+              <label>📐 Formato / Orientación del Widget</label>
+              <select id="nb-sel-aspect" onchange="patchMusicConfig({ layout_aspect: this.value })">
+                <option value="horizontal">Horizontal (Estándar)</option>
+                <option value="vertical-2x3">Vertical 2:3 (Costado Overlay)</option>
+                <option value="vertical-9x16">Vertical 9:16 (Torre / Shorts)</option>
+              </select>
+            </div>
+
+            <div class="field">
               <label>✨ Estilo del Ecualizador Visual (Canvas LED / Onda)</label>
               <select id="nb-sel-viz-style" onchange="patchMusicConfig({ viz_style: this.value })">
                 <option value="auto">Automático según la skin</option>
@@ -3192,6 +3223,269 @@
               </div>
             </div>
             <div id="media-gallery" class="media-grid"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB: COMUNIDAD & JUEGOS ==================== -->
+    <div id="tab-community" class="tab-pane">
+      <div class="grid">
+        <!-- Left 7 Cols: Ruleta & Lotería -->
+        <div class="col-7" style="display:flex; flex-direction:column; gap:20px;">
+          <!-- RULETA -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">🎡 RULETA PERSONALIZABLE (PUNTOS DEL CANAL & !COMANDO)</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn-gold" onclick="spinWheelNow()">🎲 Girar Ahora</button>
+                <button class="btn-primary" onclick="saveWheelConfig()">💾 Guardar Ruleta</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field" style="flex:2;">
+                <label>Título de la Ruleta</label>
+                <input type="text" id="wh-title" value="Ruleta de la Comunidad" />
+              </div>
+              <div class="field">
+                <label>Tema Visual</label>
+                <select id="wh-theme">
+                  <option value="neon">Neón Synth</option>
+                  <option value="pixelart">Pixel Art 16-Bit</option>
+                  <option value="frutiger-aero">Frutiger Aero</option>
+                  <option value="gold-arcade">Oro Arcade</option>
+                  <option value="sakura">Sakura Soft</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:105px;">
+                <label>Color Acento</label>
+                <input type="color" id="wh-accent" value="#ff2a85" />
+              </div>
+              <div class="field" style="max-width:120px;">
+                <label>Duración (ms)</label>
+                <input type="number" id="wh-duration" min="2000" max="12000" step="500" value="5500" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" id="wh-reward-enabled" checked /> Activar por Canje Twitch</label>
+                <input type="text" id="wh-reward-match" placeholder="Nombre exacto de la recompensa (Ej: Girar Ruleta)" />
+              </div>
+              <div class="field">
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" id="wh-cmd-enabled" checked /> Activar por Comando</label>
+                <input type="text" id="wh-cmd" value="!ruleta" placeholder="!ruleta" />
+              </div>
+              <div class="field" style="max-width:105px;">
+                <label>Costo Coins</label>
+                <input type="number" id="wh-cost" min="0" value="50" />
+              </div>
+              <div class="field" style="max-width:125px;">
+                <label>Permiso</label>
+                <select id="wh-perm">
+                  <option value="everyone">Todos</option>
+                  <option value="sub">Subs+</option>
+                  <option value="vip">VIPs+</option>
+                  <option value="mod">Mods</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>CD (seg)</label>
+                <input type="number" id="wh-cd" min="0" value="15" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px;">
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-enabled" checked /> Ruleta habilitada</label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-sound" checked /> Sonidos de giro y victoria</label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-transparent" onchange="saveWheelConfig()" /> Solo ruleta (fondo transparente)</label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-announce" checked /> Anunciar premio en chat</label>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+              <span style="font-size:12px; font-weight:800; color:var(--px-info);">OPCIONES / SEGMENTOS DE LA RULETA</span>
+              <button style="padding:4px 10px; font-size:12px;" onclick="addWheelSegmentRow()">➕ Añadir Opción</button>
+            </div>
+            <div id="wh-segments-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+            <div style="font-size:11.5px; color:var(--px-muted);">
+              URL OBS: <code>/widgets/wheel.html</code> (o <code>/widgets/wheel.html?transparent=1</code>) • <button style="padding:2px 8px; font-size:11px;" onclick="copyUrl('/widgets/wheel.html')">Copiar URL</button>
+            </div>
+            <div id="wh-history-list" style="font-size:12px; color:var(--px-muted);"></div>
+          </section>
+
+          <!-- LOTERÍA / SORTEO -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">🎟️ LOTERÍA / SORTEO DE ESPECTADORES</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="ga-toggle-btn" class="btn-cyan" onclick="toggleGiveawayOpen()">▶️ Abrir Sorteo</button>
+                <button class="btn-gold" onclick="giveawayAction('draw')">🏆 Sortear</button>
+                <button onclick="giveawayAction('reroll')">🔁 Reroll</button>
+                <button class="btn-danger" onclick="giveawayAction('clear')">🗑️ Limpiar</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field" style="flex:2;">
+                <label>Título del Sorteo</label>
+                <input type="text" id="ga-title" value="Sorteo de la Comunidad" />
+              </div>
+              <div class="field">
+                <label>Palabra Clave</label>
+                <input type="text" id="ga-keyword" value="!participar" />
+              </div>
+              <div class="field">
+                <label>Tema</label>
+                <select id="ga-theme">
+                  <option value="neon">Neón Synth</option>
+                  <option value="pixelart">Pixel Art</option>
+                  <option value="frutiger-aero">Frutiger Aero</option>
+                  <option value="gold-arcade">Oro Arcade</option>
+                  <option value="sakura">Sakura Soft</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>Acento</label>
+                <input type="color" id="ga-accent" value="#00f0ff" />
+              </div>
+            </div>
+
+            <div class="form-row" style="align-items:flex-end;">
+              <div class="field" style="max-width:110px;">
+                <label>Suerte Sub</label>
+                <input type="number" id="ga-sub-mult" step="0.5" min="1" value="2.0" />
+              </div>
+              <div class="field" style="max-width:110px;">
+                <label>Suerte VIP</label>
+                <input type="number" id="ga-vip-mult" step="0.5" min="1" value="1.5" />
+              </div>
+              <div class="field" style="flex:2;">
+                <label>Bots ignorados (separados por coma)</label>
+                <input type="text" id="ga-bots" value="nightbot,streamelements,moobot,fossabot,soundalerts,wizebot,streamlabs" />
+              </div>
+              <button class="btn-primary" onclick="saveGiveawayConfig()">💾 Guardar</button>
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="ga-manual-user" placeholder="Añadir usuario manualmente..." style="flex:1; min-width:160px;" />
+              <button onclick="addGiveawayManual()">➕ Añadir</button>
+              <button class="btn-cyan" onclick="giveawayAction('import_chat')">📥 Importar Chat Activo</button>
+              <button onclick="giveawayAction('import_twitch')">📺 Importar Lista Twitch</button>
+            </div>
+
+            <div style="font-size:12px; color:var(--px-info); font-weight:800;">
+              PARTICIPANTES (<span id="ga-entries-count">0</span>)
+            </div>
+            <div id="ga-entries-chips" class="tw-tags-wrap"></div>
+            <div id="ga-winners-list" style="font-size:12px; color:var(--px-muted);"></div>
+          </section>
+        </div>
+
+        <!-- Right 5 Cols: Previews, Chat Stats & Monedas -->
+        <div class="col-5 sticky-col" style="display:flex; flex-direction:column; gap:20px;">
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">👁️ VISTA PREVIA RULETA & SORTEO</div>
+              <button type="button" class="btn-monitor-mute" data-muted="1" aria-pressed="true" onclick="toggleCommunityMute(this)">🔇 Silenciado</button>
+            </div>
+            <div class="preview-stage" style="height:360px;">
+              <iframe class="lazy-preview-frame" data-src="/widgets/wheel.html?muted=1" src="about:blank" title="Vista previa ruleta" style="width:100%; height:100%; border:none;"></iframe>
+            </div>
+            <div class="preview-stage" style="height:210px; margin-top:8px;">
+              <iframe class="lazy-preview-frame" data-src="/widgets/giveaway.html?muted=1" src="about:blank" title="Vista previa sorteo" style="width:100%; height:100%; border:none;"></iframe>
+            </div>
+          </section>
+
+          <!-- CONTADOR DE COMBOS & PALABRAS -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">📊 COMBOS, EMOTES & PALABRAS DEL CHAT</div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-danger" style="padding:5px 10px; font-size:12px;" onclick="statsAction('reset_session')">↺ Reiniciar Sesión</button>
+                <button class="btn-primary" style="padding:5px 10px; font-size:12px;" onclick="saveChatStatsConfig()">💾 Guardar</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label>Tema Widget</label>
+                <select id="cs-st-theme">
+                  <option value="neon">Neón Synth</option>
+                  <option value="pixelart">Pixel Art</option>
+                  <option value="frutiger-aero">Frutiger Aero</option>
+                  <option value="gold-arcade">Oro Arcade</option>
+                  <option value="sakura">Sakura Soft</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Distribución</label>
+                <select id="cs-st-layout">
+                  <option value="horizontal">Horizontal</option>
+                  <option value="vertical">Vertical</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>Acento</label>
+                <input type="color" id="cs-st-accent" value="#a855f7" />
+              </div>
+              <div class="field" style="max-width:90px;">
+                <label>Top N</label>
+                <input type="number" id="cs-st-max" min="1" max="15" value="5" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:12px;">
+              <label><input type="checkbox" id="cs-st-show-combo" checked /> Récord Combo</label>
+              <label><input type="checkbox" id="cs-st-show-emotes" checked /> Top Emotes</label>
+              <label><input type="checkbox" id="cs-st-show-words" checked /> Top Palabras</label>
+              <label><input type="checkbox" id="cs-st-show-kw" checked /> Contadores</label>
+            </div>
+
+            <div id="cs-st-live-summary" style="font-size:12.5px; background:var(--px-surface-2); border:1px solid var(--px-border); padding:10px; border-radius:8px; color:var(--px-text);">
+              Esperando mensajes del chat...
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11.5px; font-weight:800; color:var(--px-info);">CONTADORES DE PALABRAS CLAVE</span>
+              <button style="padding:4px 9px; font-size:11.5px;" onclick="addKeywordCounterRow()">➕ Añadir</button>
+            </div>
+            <div id="cs-kw-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+          </section>
+
+          <!-- MONEDAS LOCALES -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">🪙 MONEDAS DE LA COMUNIDAD</div>
+              <button class="btn-primary" style="padding:5px 10px; font-size:12px;" onclick="saveCurrencyConfig()">💾 Guardar</button>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>Nombre</label>
+                <input type="text" id="cur-name" value="ComfyCoins" />
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>Por msg</label>
+                <input type="number" id="cur-earn" min="0" value="10" />
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>CD (s)</label>
+                <input type="number" id="cur-cd" min="0" value="30" />
+              </div>
+              <div class="field" style="max-width:95px;">
+                <label>Cmd saldo</label>
+                <input type="text" id="cur-cmd" value="!puntos" />
+              </div>
+            </div>
+            <div class="form-row" style="align-items:center;">
+              <label style="font-size:12px; display:inline-flex; align-items:center; gap:5px;"><input type="checkbox" id="cur-enabled" checked /> Activar monedas</label>
+              <input type="text" id="cur-adj-user" placeholder="usuario" style="flex:1; min-width:100px;" />
+              <input type="number" id="cur-adj-amt" value="100" style="width:80px;" />
+              <button style="padding:5px 9px; font-size:12px;" onclick="adjustCommunityPoints('add')">➕ Dar</button>
+              <button class="btn-danger" style="padding:5px 9px; font-size:12px;" onclick="adjustCommunityPoints('reset_all')">Reset</button>
+            </div>
+            <div id="cur-leaderboard" style="font-size:12px; color:var(--px-muted);"></div>
           </section>
         </div>
       </div>
@@ -4914,7 +5208,7 @@
       }
     }
 
-    const TWITCH_SCOPES_STR = 'moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:read chat:edit channel:manage:broadcast moderator:manage:announcements moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shoutouts';
+    const TWITCH_SCOPES_STR = 'moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:read chat:edit channel:manage:broadcast moderator:manage:announcements moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shoutouts moderator:read:chatters';
     let twitchChatSettingsState = { emote_mode: false, slow_mode: false, follower_mode: false, subscriber_mode: false };
 
     function updateTwitchAuthBanner(status, auth) {
@@ -5687,6 +5981,7 @@
       };
       setSelIfIdle('nb-sel-viz-style', cfg.viz_style || 'auto');
       setSelIfIdle('nb-sel-viz-pos', cfg.viz_position || 'both');
+      setSelIfIdle('nb-sel-aspect', cfg.layout_aspect || 'horizontal');
       setSelIfIdle('nb-sel-border-fx', cfg.card_border_effect || 'none');
       setSelIfIdle('nb-sel-cover-fx', cfg.cover_effect || 'none');
       setSelIfIdle('nb-sel-track-anim', cfg.track_transition || 'fade');
@@ -5730,8 +6025,9 @@
       // Active skin preview dimensions (diffed to avoid iframe reflow)
       const activeObj = skins.find((s) => s.id === payload.active_skin) || skins[0];
       if (activeObj) {
-        const w = activeObj.recommended_width || 480;
-        const h = activeObj.recommended_height || 150;
+        const aspect = cfg.layout_aspect || 'horizontal';
+        const w = aspect === 'vertical-2x3' ? 260 : aspect === 'vertical-9x16' ? 234 : (activeObj.recommended_width || 480);
+        const h = aspect === 'vertical-2x3' ? 390 : aspect === 'vertical-9x16' ? 416 : (activeObj.recommended_height || 150);
         const frame = document.getElementById('nb-widget-frame');
         if (frame) {
           const targetW = String(Math.round(w * scale) + 20);
@@ -5740,7 +6036,7 @@
           if (frame.getAttribute('height') !== targetH) frame.setAttribute('height', targetH);
         }
         const dimBadge = document.getElementById('nb-dim-badge');
-        if (dimBadge) dimBadge.textContent = `${w} × ${h} px`;
+        if (dimBadge) dimBadge.textContent = `${w} × ${h} px${aspect === 'horizontal' ? '' : ` (${aspect === 'vertical-2x3' ? '2:3' : '9:16'})`}`;
       }
 
       // Skins grid
@@ -6107,6 +6403,7 @@
           renderStatus(data.status);
           if (data.status.hasToken) loadTwitchChannel(true);
         }
+        if (data.community) renderCommunityAll(data.community);
         renderNowBarFull(data);
       })
       .catch(() => {});
@@ -6174,6 +6471,366 @@
 
     window.companionBus.on('history:update', (data) => {
       if (data?.eventHistory) renderHistory(data.eventHistory);
+    });
+
+    // ==================== COMUNIDAD & JUEGOS ====================
+    let communityState = null;
+    let wheelSegmentsDraft = [];
+    let kwCountersDraft = [];
+
+    function toggleCommunityMute(btn) {
+      if (!btn) return;
+      const nextMuted = btn.dataset.muted !== '1';
+      btn.dataset.muted = nextMuted ? '1' : '0';
+      btn.setAttribute('aria-pressed', nextMuted ? 'true' : 'false');
+      btn.textContent = nextMuted ? '🔇 Silenciado' : '🔊 Audio activo';
+      const card = btn.closest('.card');
+      if (!card) return;
+      card.querySelectorAll('.lazy-preview-frame').forEach((frame) => {
+        const raw = (frame.dataset.src || '').split('?')[0];
+        if (!raw) return;
+        frame.dataset.src = nextMuted ? `${raw}?muted=1` : raw;
+        if (frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') {
+          try { frame.contentWindow?.postMessage({ type: 'set-muted', muted: nextMuted }, window.location.origin); } catch {}
+        }
+      });
+    }
+
+    function renderWheelSegmentsEditor() {
+      const box = document.getElementById('wh-segments-list');
+      if (!box) return;
+      box.innerHTML = '';
+      wheelSegmentsDraft.forEach((seg, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
+        const col = document.createElement('input');
+        col.type = 'color'; col.value = seg.color || '#ff2a85'; col.style.width = '42px';
+        col.addEventListener('change', () => { wheelSegmentsDraft[idx].color = col.value; });
+        const lbl = document.createElement('input');
+        lbl.type = 'text'; lbl.value = seg.label || ''; lbl.placeholder = 'Premio'; lbl.style.flex = '1'; lbl.style.minWidth = '110px';
+        lbl.addEventListener('input', () => { wheelSegmentsDraft[idx].label = lbl.value; });
+        const msg = document.createElement('input');
+        msg.type = 'text'; msg.value = seg.message || ''; msg.placeholder = 'Mensaje al ganar (opcional)'; msg.style.flex = '1.4'; msg.style.minWidth = '140px';
+        msg.addEventListener('input', () => { wheelSegmentsDraft[idx].message = msg.value; });
+        const wt = document.createElement('input');
+        wt.type = 'number'; wt.min = '1'; wt.max = '100'; wt.value = seg.weight ?? 1; wt.title = 'Peso/probabilidad'; wt.style.width = '60px';
+        wt.addEventListener('change', () => { wheelSegmentsDraft[idx].weight = Math.max(1, Number(wt.value || 1)); });
+        const del = document.createElement('button');
+        del.className = 'btn-danger'; del.style.padding = '5px 8px'; del.textContent = '✕';
+        del.addEventListener('click', () => { wheelSegmentsDraft.splice(idx, 1); renderWheelSegmentsEditor(); });
+        row.appendChild(col); row.appendChild(lbl); row.appendChild(msg); row.appendChild(wt); row.appendChild(del);
+        box.appendChild(row);
+      });
+    }
+
+    function addWheelSegmentRow() {
+      const palette = ['#ff2a85', '#00f0ff', '#a855f7', '#22c55e', '#f97316', '#eab308'];
+      wheelSegmentsDraft.push({
+        id: `seg-${Date.now()}`,
+        label: `Opción ${wheelSegmentsDraft.length + 1}`,
+        color: palette[wheelSegmentsDraft.length % palette.length],
+        weight: 1,
+        message: ''
+      });
+      renderWheelSegmentsEditor();
+    }
+
+    function renderKeywordCountersEditor() {
+      const box = document.getElementById('cs-kw-list');
+      if (!box) return;
+      box.innerHTML = '';
+      kwCountersDraft.forEach((kw, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
+        const emoji = document.createElement('input');
+        emoji.type = 'text'; emoji.value = kw.emoji || '🔥'; emoji.style.width = '40px';
+        emoji.addEventListener('input', () => { kwCountersDraft[idx].emoji = emoji.value; });
+        const lbl = document.createElement('input');
+        lbl.type = 'text'; lbl.value = kw.label || ''; lbl.placeholder = 'Nombre'; lbl.style.flex = '1'; lbl.style.minWidth = '85px';
+        lbl.addEventListener('input', () => { kwCountersDraft[idx].label = lbl.value; });
+        const words = document.createElement('input');
+        words.type = 'text'; words.value = Array.isArray(kw.words) ? kw.words.join(',') : ''; words.placeholder = 'pal1,pal2'; words.style.flex = '1'; words.style.minWidth = '85px';
+        words.addEventListener('input', () => {
+          kwCountersDraft[idx].words = words.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+        });
+        const cntBadge = document.createElement('b');
+        cntBadge.textContent = String(kw.count || 0);
+        cntBadge.style.minWidth = '24px'; cntBadge.style.textAlign = 'center';
+        const plus = document.createElement('button');
+        plus.style.padding = '3px 7px'; plus.textContent = '+1';
+        plus.addEventListener('click', () => statsAction('keyword_delta', kw.id, 1));
+        const del = document.createElement('button');
+        del.className = 'btn-danger'; del.style.padding = '3px 7px'; del.textContent = '✕';
+        del.addEventListener('click', () => { kwCountersDraft.splice(idx, 1); renderKeywordCountersEditor(); });
+        row.appendChild(emoji); row.appendChild(lbl); row.appendChild(words); row.appendChild(cntBadge); row.appendChild(plus); row.appendChild(del);
+        box.appendChild(row);
+      });
+    }
+
+    function addKeywordCounterRow() {
+      kwCountersDraft.push({ id: `kw-${Date.now()}`, label: 'Nuevo', words: ['hype'], emoji: '🔥', color: '#f97316', count: 0 });
+      renderKeywordCountersEditor();
+    }
+
+    function renderCommunityStatsOnly(stats) {
+      if (!stats) return;
+      const sum = document.getElementById('cs-st-live-summary');
+      if (sum) {
+        const ems = (stats.topEmotes || []).slice(0, 3).map((e) => `${e.name} (${e.count})`).join(', ') || 'ninguno';
+        const ws = (stats.topWords || []).slice(0, 4).map((w) => `${w.word} (${w.count})`).join(', ') || 'ninguna';
+        const bc = stats.bestCombo && stats.bestCombo.count > 0 ? `${stats.bestCombo.emoteName} x${stats.bestCombo.count}` : 'sin récord';
+        sum.textContent = `Msgs: ${stats.totalMessages || 0} · Activos: ${stats.activeChattersCount || 0} · Récord: ${bc} · Emotes: ${ems} · Palabras: ${ws}`;
+      }
+      if (Array.isArray(stats.keywordCounters)) {
+        const countById = new Map(stats.keywordCounters.map((k) => [k.id, k.count]));
+        if (kwCountersDraft.length === stats.keywordCounters.length) {
+          kwCountersDraft.forEach((k) => { if (countById.has(k.id)) k.count = countById.get(k.id); });
+        } else if (!document.getElementById('cs-kw-list')?.contains(document.activeElement)) {
+          kwCountersDraft = stats.keywordCounters.map((k) => ({ ...k }));
+        }
+        if (!document.getElementById('cs-kw-list')?.contains(document.activeElement)) {
+          renderKeywordCountersEditor();
+        }
+      }
+    }
+
+    function renderGiveawayEntriesUI(entries = [], isOpen = false) {
+      const toggleBtn = document.getElementById('ga-toggle-btn');
+      if (toggleBtn) toggleBtn.textContent = isOpen ? '⏸️ Cerrar Sorteo' : '▶️ Abrir Sorteo';
+      const cnt = document.getElementById('ga-entries-count');
+      if (cnt) cnt.textContent = String(entries.length);
+      const wrap = document.getElementById('ga-entries-chips');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      for (const e of entries) {
+        const chip = document.createElement('span');
+        chip.className = 'tw-tag-chip';
+        chip.textContent = `${e.displayName || e.username}${e.weight > 1 ? ` (x${e.weight})` : ''} `;
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button'; xBtn.textContent = '×';
+        xBtn.addEventListener('click', () => giveawayAction('remove', { username: e.username }));
+        chip.appendChild(xBtn);
+        wrap.appendChild(chip);
+      }
+    }
+
+    function renderCommunityAll(snap) {
+      if (!snap) return;
+      communityState = snap;
+      const cfg = snap.config || {};
+      const wh = cfg.wheel || {};
+      const ga = cfg.giveaway || {};
+      const cs = cfg.chatStats || {};
+      const cur = cfg.currency || {};
+
+      const setV = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+      const setC = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.checked = Boolean(v); };
+
+      setV('wh-title', wh.title || 'Ruleta de la Comunidad');
+      setV('wh-theme', wh.theme || 'neon');
+      setV('wh-accent', wh.accentColor || '#ff2a85');
+      setV('wh-duration', wh.spinDurationMs || 5500);
+      setC('wh-reward-enabled', wh.rewardTriggerEnabled !== false);
+      setV('wh-reward-match', wh.rewardTitleMatch || 'Girar Ruleta');
+      setC('wh-cmd-enabled', wh.chatCommandEnabled !== false);
+      setV('wh-cmd', wh.chatCommand || '!ruleta');
+      setV('wh-cost', wh.chatCost ?? 50);
+      setV('wh-perm', wh.chatPermission || 'everyone');
+      setV('wh-cd', wh.chatCooldownSec ?? 15);
+      setC('wh-enabled', wh.enabled !== false);
+      setC('wh-sound', wh.soundEnabled !== false);
+      setC('wh-transparent', Boolean(wh.transparentMode));
+      setC('wh-announce', wh.announceInChat !== false);
+
+      if (Array.isArray(wh.segments) && !document.getElementById('wh-segments-list')?.contains(document.activeElement)) {
+        wheelSegmentsDraft = wh.segments.map((s) => ({ ...s }));
+        renderWheelSegmentsEditor();
+      }
+      const whHist = document.getElementById('wh-history-list');
+      if (whHist) {
+        whHist.textContent = Array.isArray(wh.history) && wh.history.length > 0
+          ? 'Últimos giros: ' + wh.history.slice(0, 4).map((h) => `@${h.triggeredBy} → ${h.label}`).join(' · ')
+          : '';
+      }
+
+      setV('ga-title', ga.title || 'Sorteo de la Comunidad');
+      setV('ga-keyword', ga.keyword || '!participar');
+      setV('ga-theme', ga.theme || 'neon');
+      setV('ga-accent', ga.accentColor || '#00f0ff');
+      setV('ga-sub-mult', ga.subMultiplier ?? 2.0);
+      setV('ga-vip-mult', ga.vipMultiplier ?? 1.5);
+      setV('ga-bots', Array.isArray(ga.excludedBots) ? ga.excludedBots.join(',') : '');
+      renderGiveawayEntriesUI(snap.giveawayEntries || [], Boolean(ga.isOpen));
+      const gaWins = document.getElementById('ga-winners-list');
+      if (gaWins) {
+        gaWins.textContent = Array.isArray(ga.winnersHistory) && ga.winnersHistory.length > 0
+          ? 'Últimos ganadores: ' + ga.winnersHistory.slice(0, 5).map((w) => `🏆 ${w.winner}`).join(' · ')
+          : '';
+      }
+
+      setV('cs-st-theme', cs.theme || 'neon');
+      setV('cs-st-layout', cs.layout || 'horizontal');
+      setV('cs-st-accent', cs.accentColor || '#a855f7');
+      setV('cs-st-max', cs.maxItems ?? 5);
+      setC('cs-st-show-combo', cs.showBestCombo !== false);
+      setC('cs-st-show-emotes', cs.showTopEmotes !== false);
+      setC('cs-st-show-words', cs.showTopWords !== false);
+      setC('cs-st-show-kw', cs.showKeywords !== false);
+      if (snap.stats) renderCommunityStatsOnly(snap.stats);
+
+      setV('cur-name', cur.name || 'ComfyCoins');
+      setV('cur-earn', cur.earnPerMessage ?? 10);
+      setV('cur-cd', cur.earnCooldownSec ?? 30);
+      setV('cur-cmd', cur.pointsCommand || '!puntos');
+      setC('cur-enabled', cur.enabled !== false);
+      const lb = document.getElementById('cur-leaderboard');
+      if (lb) {
+        lb.textContent = Array.isArray(snap.leaderboard) && snap.leaderboard.length > 0
+          ? 'Top: ' + snap.leaderboard.slice(0, 6).map((x, i) => `#${i + 1} ${x.username} (${x.points})`).join(' · ')
+          : 'Sin saldos registrados todavía.';
+      }
+    }
+
+    async function saveWheelConfig() {
+      try {
+        const res = await apiPost('/api/community/config', {
+          section: 'wheel',
+          config: {
+            enabled: document.getElementById('wh-enabled').checked,
+            title: document.getElementById('wh-title').value.trim(),
+            theme: document.getElementById('wh-theme').value,
+            accentColor: document.getElementById('wh-accent').value,
+            spinDurationMs: Number(document.getElementById('wh-duration').value || 5500),
+            soundEnabled: document.getElementById('wh-sound').checked,
+            transparentMode: document.getElementById('wh-transparent').checked,
+            announceInChat: document.getElementById('wh-announce').checked,
+            rewardTriggerEnabled: document.getElementById('wh-reward-enabled').checked,
+            rewardTitleMatch: document.getElementById('wh-reward-match').value.trim(),
+            chatCommandEnabled: document.getElementById('wh-cmd-enabled').checked,
+            chatCommand: document.getElementById('wh-cmd').value.trim() || '!ruleta',
+            chatCost: Number(document.getElementById('wh-cost').value || 0),
+            chatPermission: document.getElementById('wh-perm').value,
+            chatCooldownSec: Number(document.getElementById('wh-cd').value || 0),
+            segments: wheelSegmentsDraft.filter((s) => (s.label || '').trim())
+          }
+        });
+        if (res.community) renderCommunityAll(res.community);
+        showToast('Ruleta guardada');
+      } catch (err) { showToast(err.message || 'Error guardando ruleta', 'error'); }
+    }
+
+    async function spinWheelNow() {
+      try {
+        const res = await apiPost('/api/community/wheel/spin', { triggeredBy: 'Streamer' });
+        if (res.community) renderCommunityAll(res.community);
+        showToast(`¡Girando ruleta! Resultado: ${res.spin?.segment?.label || ''}`);
+      } catch (err) { showToast(err.message || 'Error girando ruleta', 'error'); }
+    }
+
+    async function saveGiveawayConfig() {
+      try {
+        const res = await apiPost('/api/community/config', {
+          section: 'giveaway',
+          config: {
+            title: document.getElementById('ga-title').value.trim(),
+            keyword: document.getElementById('ga-keyword').value.trim() || '!participar',
+            theme: document.getElementById('ga-theme').value,
+            accentColor: document.getElementById('ga-accent').value,
+            subMultiplier: Number(document.getElementById('ga-sub-mult').value || 1),
+            vipMultiplier: Number(document.getElementById('ga-vip-mult').value || 1),
+            excludedBots: document.getElementById('ga-bots').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+          }
+        });
+        if (res.community) renderCommunityAll(res.community);
+        showToast('Configuración de sorteo guardada');
+      } catch (err) { showToast(err.message || 'Error guardando sorteo', 'error'); }
+    }
+
+    async function toggleGiveawayOpen() {
+      const openNow = Boolean(communityState?.config?.giveaway?.isOpen);
+      await giveawayAction(openNow ? 'close' : 'open');
+    }
+
+    async function giveawayAction(action, extra = {}) {
+      try {
+        const res = await apiPost('/api/community/giveaway/action', { action, ...extra });
+        if (res.community) renderCommunityAll(res.community);
+        if (action === 'import_chat' || action === 'import_twitch') showToast(`Se importaron ${res.added || 0} participantes`);
+        else if (action === 'draw' || action === 'reroll') showToast(`🏆 Ganador: ${res.draw?.winner?.displayName || ''}`);
+      } catch (err) { showToast(err.message || 'Error en el sorteo', 'error'); }
+    }
+
+    async function addGiveawayManual() {
+      const inp = document.getElementById('ga-manual-user');
+      const name = inp.value.trim();
+      if (!name) return;
+      await giveawayAction('add', { displayName: name });
+      inp.value = '';
+    }
+
+    async function saveChatStatsConfig() {
+      try {
+        const res = await apiPost('/api/community/config', {
+          section: 'chatStats',
+          config: {
+            theme: document.getElementById('cs-st-theme').value,
+            layout: document.getElementById('cs-st-layout').value,
+            accentColor: document.getElementById('cs-st-accent').value,
+            maxItems: Number(document.getElementById('cs-st-max').value || 5),
+            showBestCombo: document.getElementById('cs-st-show-combo').checked,
+            showTopEmotes: document.getElementById('cs-st-show-emotes').checked,
+            showTopWords: document.getElementById('cs-st-show-words').checked,
+            showKeywords: document.getElementById('cs-st-show-kw').checked,
+            keywordCounters: kwCountersDraft
+          }
+        });
+        if (res.community) renderCommunityAll(res.community);
+        showToast('Estadísticas de chat guardadas');
+      } catch (err) { showToast(err.message || 'Error guardando estadísticas', 'error'); }
+    }
+
+    async function statsAction(action, id = '', delta = 1) {
+      try {
+        const res = await apiPost('/api/community/stats/action', { action, id, delta });
+        if (res.community) renderCommunityAll(res.community);
+      } catch (err) { showToast(err.message || 'Error actualizando contadores', 'error'); }
+    }
+
+    async function saveCurrencyConfig() {
+      try {
+        const res = await apiPost('/api/community/config', {
+          section: 'currency',
+          config: {
+            enabled: document.getElementById('cur-enabled').checked,
+            name: document.getElementById('cur-name').value.trim() || 'ComfyCoins',
+            earnPerMessage: Number(document.getElementById('cur-earn').value || 0),
+            earnCooldownSec: Number(document.getElementById('cur-cd').value || 0),
+            pointsCommand: document.getElementById('cur-cmd').value.trim() || '!puntos'
+          }
+        });
+        if (res.community) renderCommunityAll(res.community);
+        showToast('Monedas de comunidad guardadas');
+      } catch (err) { showToast(err.message || 'Error guardando monedas', 'error'); }
+    }
+
+    async function adjustCommunityPoints(action) {
+      try {
+        if (action === 'reset_all' && !confirm('¿Reiniciar todos los saldos de la comunidad?')) return;
+        const username = document.getElementById('cur-adj-user').value.trim();
+        const amount = Number(document.getElementById('cur-adj-amt').value || 0);
+        const res = await apiPost('/api/community/points', { action, username, amount });
+        if (res.community) renderCommunityAll(res.community);
+        showToast(action === 'reset_all' ? 'Saldos reiniciados' : `Saldo actualizado para @${username}`);
+      } catch (err) { showToast(err.message || 'Error ajustando saldo', 'error'); }
+    }
+
+    window.companionBus.on('community:update', (c) => renderCommunityAll(c));
+    window.companionBus.on('community:stats', (s) => renderCommunityStatsOnly(s));
+    window.companionBus.on('giveaway:update', (ev) => {
+      if (communityState && communityState.config && communityState.config.giveaway) {
+        if (typeof ev.isOpen === 'boolean') communityState.config.giveaway.isOpen = ev.isOpen;
+      }
+      renderGiveawayEntriesUI(ev.entries || [], Boolean(ev.isOpen));
     });
 
     function setUiSkin(skin) {

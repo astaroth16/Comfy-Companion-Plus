@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ComfyGamers - Lotería & Sorteo</title>
+  <link rel="stylesheet" href="/shared/theme.css" />
+  <style>
+    html, body {
+      width: 100%; height: 100%; margin: 0; padding: 0;
+      background: transparent; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+    }
+    #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+
+    .ga-card {
+      --ga-accent: #00f0ff;
+      --ga-bg: rgba(12, 16, 36, 0.93);
+      --ga-text: #ffffff;
+      --ga-sub: #ffd166;
+      width: 480px; max-width: 94vw;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: var(--ga-bg);
+      border: 2.5px solid var(--ga-accent);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 26px color-mix(in srgb, var(--ga-accent) 40%, transparent);
+      color: var(--ga-text);
+      text-align: center;
+      display: flex; flex-direction: column; gap: 12px; align-items: center;
+      transform-origin: center center;
+    }
+    .ga-card[data-theme="pixelart"] {
+      --ga-bg: #181425; --ga-sub: #feae34; border-radius: 0;
+      font-family: 'Silkscreen', 'Consolas', monospace;
+      box-shadow: 0 0 0 4px #0b0814, 6px 6px 0 4px rgba(0, 0, 0, 0.65);
+    }
+    .ga-card[data-theme="frutiger-aero"] {
+      --ga-bg: linear-gradient(155deg, rgba(220, 246, 255, 0.94), rgba(132, 212, 246, 0.9));
+      --ga-text: #062840; --ga-sub: #0284c7;
+      backdrop-filter: blur(16px);
+    }
+    .ga-card[data-theme="gold-arcade"] {
+      --ga-bg: linear-gradient(155deg, #1b1206, #2d1e08); --ga-sub: #fde047;
+    }
+    .ga-card[data-theme="sakura"] {
+      --ga-bg: linear-gradient(155deg, rgba(38, 18, 34, 0.94), rgba(22, 12, 24, 0.96)); --ga-sub: #f4a6c2;
+    }
+
+    .ga-badge {
+      padding: 4px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
+      background: var(--ga-accent); color: #090612;
+    }
+    .ga-title { font-family: 'Orbitron', 'Segoe UI', sans-serif; font-size: 19px; font-weight: 900; text-transform: uppercase; }
+    .ga-reel-box {
+      width: 100%; height: 68px; border-radius: 14px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 2px solid color-mix(in srgb, var(--ga-accent) 65%, transparent);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; position: relative;
+    }
+    .ga-reel-name {
+      font-size: 30px; font-weight: 900; letter-spacing: 0.04em;
+      color: var(--ga-sub);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+      transition: transform 0.2s ease;
+    }
+    .ga-reel-name.winner {
+      color: #ffffff;
+      text-shadow: 0 0 18px var(--ga-accent), 0 0 32px var(--ga-sub);
+      animation: gaPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes gaPop {
+      0% { transform: scale(0.6); }
+      100% { transform: scale(1.1); }
+    }
+    .ga-meta { font-size: 14px; font-weight: 700; opacity: 0.9; }
+    .ga-meta b { color: var(--ga-sub); }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div id="ga-card" class="ga-card" data-theme="neon">
+    <div id="ga-badge" class="ga-badge">🎟️ SORTEO</div>
+    <div id="ga-title" class="ga-title">Sorteo de la Comunidad</div>
+    <div class="ga-reel-box">
+      <div id="ga-reel-name" class="ga-reel-name">Esperando sorteo...</div>
+    </div>
+    <div id="ga-meta" class="ga-meta">Participantes: <b id="ga-count">0</b></div>
+  </div>
+
+  <script src="/shared/ws-client.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    let isMuted = params.get('muted') === '1';
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'set-muted') isMuted = Boolean(e.data.muted);
+    });
+
+    const card = document.getElementById('ga-card');
+    const badgeEl = document.getElementById('ga-badge');
+    const titleEl = document.getElementById('ga-title');
+    const reelName = document.getElementById('ga-reel-name');
+    const metaEl = document.getElementById('ga-meta');
+    const confettiCanvas = document.getElementById('confetti');
+    const cctx = confettiCanvas.getContext('2d');
+
+    let gaCfg = { title: 'Sorteo de la Comunidad', keyword: '!participar', isOpen: false, theme: 'neon', accentColor: '#00f0ff' };
+    let entries = [];
+    let isDrawing = false;
+    let drawTimer = null;
+    let confetti = [];
+    let confettiRaf = null;
+    let audioCtx = null;
+
+    function fitCardToViewport() {
+      const w = card.offsetWidth;
+      const h = card.offsetHeight;
+      if (!w || !h) return;
+      const availW = Math.max(120, window.innerWidth - 16);
+      const availH = Math.max(100, window.innerHeight - 16);
+      const scale = Math.min(1.4, availW / w, availH / h);
+      card.style.transform = `scale(${scale.toFixed(4)})`;
+    }
+
+    function playChime(win) {
+      if (isMuted) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const freqs = win ? [523.25, 659.25, 783.99, 1046.5] : [480];
+      freqs.forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const t = audioCtx.currentTime + i * 0.08;
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(win ? 0.1 : 0.04, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (win ? 0.35 : 0.05));
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + (win ? 0.36 : 0.06));
+      });
+    }
+
+    function spawnConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ['#00f0ff', '#ff2a85', '#facc15', '#4ade80', '#ffffff'];
+      for (let i = 0; i < 60; i++) {
+        confetti.push({
+          x: confettiCanvas.width / 2 + (Math.random() - 0.5) * 200,
+          y: confettiCanvas.height / 2,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -4 - Math.random() * 8,
+          s: 5 + Math.random() * 6,
+          c: colors[i % colors.length],
+          life: 1
+        });
+      }
+      if (!confettiRaf) confettiRaf = requestAnimationFrame(stepConfetti);
+    }
+    function stepConfetti() {
+      confettiRaf = null;
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confetti = confetti.filter((p) => p.life > 0.02);
+      for (const p of confetti) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= 0.017;
+        cctx.globalAlpha = p.life; cctx.fillStyle = p.c;
+        cctx.fillRect(p.x, p.y, p.s, p.s * 0.7);
+      }
+      cctx.globalAlpha = 1;
+      if (confetti.length > 0) confettiRaf = requestAnimationFrame(stepConfetti);
+    }
+
+    function renderIdle() {
+      card.setAttribute('data-theme', gaCfg.theme || 'neon');
+      card.style.setProperty('--ga-accent', gaCfg.accentColor || '#00f0ff');
+      titleEl.textContent = gaCfg.title || 'Sorteo de la Comunidad';
+      fitCardToViewport();
+      badgeEl.textContent = gaCfg.isOpen ? `🟢 ABIERTO · Escribe ${gaCfg.keyword || '!participar'}` : '🎟️ SORTEO / LOTERÍA';
+      metaEl.textContent = '';
+      metaEl.appendChild(document.createTextNode('Participantes: '));
+      const b = document.createElement('b');
+      b.textContent = String(entries.length);
+      metaEl.appendChild(b);
+      if (!isDrawing) {
+        reelName.classList.remove('winner');
+        reelName.textContent = gaCfg.isOpen
+          ? (entries.length > 0 ? `${entries.length} en la lista...` : `¡Escribe ${gaCfg.keyword || '!participar'}!`)
+          : (entries.length > 0 ? `${entries.length} listos para sortear` : 'Esperando sorteo...');
+      }
+      fitCardToViewport();
+    }
+
+    function runDraw(ev) {
+      if (drawTimer) clearTimeout(drawTimer);
+      if (ev.giveawayConfig) gaCfg = { ...gaCfg, ...ev.giveawayConfig };
+      const pool = Array.isArray(ev.reel) && ev.reel.length > 0 ? ev.reel : [ev.winner?.displayName || 'Ganador'];
+      const winnerName = ev.winner?.displayName || pool[0];
+      isDrawing = true;
+      reelName.classList.remove('winner');
+      badgeEl.textContent = ev.reroll ? '🔁 ¡NUEVO SORTEO!' : '🎲 ¡ELIGIENDO GANADOR!';
+      card.setAttribute('data-theme', gaCfg.theme || 'neon');
+      card.style.setProperty('--ga-accent', gaCfg.accentColor || '#00f0ff');
+      titleEl.textContent = gaCfg.title || 'Sorteo de la Comunidad';
+      fitCardToViewport();
+
+      let step = 0;
+      const totalSteps = 28;
+      function tick() {
+        step++;
+        if (step < totalSteps) {
+          reelName.textContent = pool[step % pool.length];
+          playChime(false);
+          const delay = 45 + Math.pow(step / totalSteps, 2.4) * 260;
+          drawTimer = setTimeout(tick, delay);
+        } else {
+          drawTimer = null;
+          isDrawing = false;
+          reelName.textContent = `🏆 ${winnerName}`;
+          reelName.classList.add('winner');
+          badgeEl.textContent = '🎉 ¡GANADOR!';
+          playChime(true);
+          spawnConfetti();
+        }
+      }
+      tick();
+    }
+
+    fitCardToViewport();
+    window.addEventListener('resize', fitCardToViewport);
+    window.companionBus.on('init', (d) => {
+      if (d?.community?.config?.giveaway) gaCfg = { ...gaCfg, ...d.community.config.giveaway };
+      if (Array.isArray(d?.community?.giveawayEntries)) entries = d.community.giveawayEntries;
+      renderIdle();
+    });
+    window.companionBus.on('community:update', (c) => {
+      if (c?.config?.giveaway) gaCfg = { ...gaCfg, ...c.config.giveaway };
+      if (Array.isArray(c?.giveawayEntries)) entries = c.giveawayEntries;
+      renderIdle();
+    });
+    window.companionBus.on('giveaway:update', (ev) => {
+      if (typeof ev.isOpen === 'boolean') gaCfg.isOpen = ev.isOpen;
+      if (Array.isArray(ev.entries)) entries = ev.entries;
+      renderIdle();
+    });
+    window.companionBus.on('giveaway:draw', (ev) => runDraw(ev));
+    window.addEventListener('pagehide', () => {
+      if (drawTimer) clearTimeout(drawTimer);
+      if (confettiRaf) cancelAnimationFrame(confettiRaf);
+      if (audioCtx) { try { audioCtx.close(); } catch {} }
+    });
+  </script>
+</body>
+</html>

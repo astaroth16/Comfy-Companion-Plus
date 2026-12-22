@@ -1,0 +1,55 @@
+{
+  "id": "tactical-mecha",
+  "name": "Tactical Mecha",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "HUD táctico sci-fi con esquinas biseladas, radar giratorio, franjas hazard, telemetría y 8 paletas militares/mecha.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 520,
+  "recommended_height": 164,
+  "tags": ["mecha", "hud", "tactical", "scifi"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Unidad / Paleta",
+      "type": "select",
+      "default": "gundam-blue",
+      "choices": [
+        { "value": "gundam-blue", "label": "Gundam Azul" },
+        { "value": "eva-purple", "label": "EVA Violeta" },
+        { "value": "stealth-amber", "label": "Sigilo Ámbar" },
+        { "value": "desert-ops", "label": "Operación Desierto" },
+        { "value": "crimson-mech", "label": "Mecha Carmesí" },
+        { "value": "arctic-recon", "label": "Recon Ártico" },
+        { "value": "toxic-hazard", "label": "Alerta Tóxica" },
+        { "value": "titanium-white", "label": "Titanio Blanco" }
+      ]
+    },
+    {
+      "key": "hudRadar",
+      "label": "Radar táctico giratorio",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "hazardStripe",
+      "label": "Franja de precaución inferior",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "telemetryCode",
+      "label": "Código de telemetría",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "chamferStyle",
+      "label": "Esquinas cortadas (Chamfer)",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

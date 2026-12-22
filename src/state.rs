@@ -60,6 +60,7 @@ pub struct AppConfig {
     pub use_nowbar_widget_in_obs: bool,
     pub viz_style: String,
     pub viz_position: String,
+    pub layout_aspect: String,
     pub card_border_effect: String,
     pub cover_effect: String,
     pub track_transition: String,
@@ -86,6 +87,7 @@ impl Default for AppConfig {
             use_nowbar_widget_in_obs: true,
             viz_style: "auto".to_string(),
             viz_position: "both".to_string(),
+            layout_aspect: "horizontal".to_string(),
             card_border_effect: "none".to_string(),
             cover_effect: "none".to_string(),
             track_transition: "fade".to_string(),
@@ -130,6 +132,12 @@ impl AppConfig {
         }
         if !matches!(self.viz_position.as_str(), "both" | "cover" | "card") {
             self.viz_position = "both".to_string();
+        }
+        if !matches!(
+            self.layout_aspect.as_str(),
+            "horizontal" | "vertical-2x3" | "vertical-9x16"
+        ) {
+            self.layout_aspect = "horizontal".to_string();
         }
         if !matches!(
             self.card_border_effect.as_str(),
@@ -578,6 +586,7 @@ fn default_companion_state(media_dir: &Path) -> Value {
             "password": ""
         },
         "obsSourceBackups": {},
+        "community": crate::community::default_community_config(),
         "streamPresets": [],
         "eventHistory": []
     })

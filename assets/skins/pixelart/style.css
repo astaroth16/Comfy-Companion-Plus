@@ -438,3 +438,14 @@
   background: linear-gradient(180deg, #ff7b89 0%, #ef233c 65%, #b5172d 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
 }
+
+/* Vertical 2:3 & 9:16 ornament adjustments */
+.nb-widget[data-skin="pixelart"][data-aspect^="vertical-"] .orn-hearts {
+  right: 50%;
+  bottom: auto;
+  top: 12px;
+  transform: translateX(50%);
+}
+.nb-widget[data-skin="pixelart"][data-aspect^="vertical-"] .nb-artwork-wrap {
+  margin-top: 18px !important;
+}

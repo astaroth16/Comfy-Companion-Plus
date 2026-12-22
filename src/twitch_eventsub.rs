@@ -1,3 +1,4 @@
+use crate::community::CommunityEngine;
 use crate::crypto_util::percent_encode;
 use crate::state::AppState;
 use crate::winhttp_client::{http_request, WinHttpWebSocket};
@@ -6,11 +7,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub const TWITCH_SCOPES: &str = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:read chat:edit channel:manage:broadcast moderator:manage:announcements moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shoutouts";
+pub const TWITCH_SCOPES: &str = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:read chat:edit channel:manage:broadcast moderator:manage:announcements moderator:manage:chat_settings moderator:manage:chat_messages moderator:manage:shoutouts moderator:read:chatters";
 const SCOPES: &str = TWITCH_SCOPES;
 
 pub struct TwitchEventSubClient {
     state: Arc<AppState>,
+    community: Arc<CommunityEngine>,
     active_ws: Mutex<Option<Arc<WinHttpWebSocket>>>,
     session_gen: AtomicU64,
     device_poll_gen: AtomicU64,
@@ -18,9 +20,10 @@ pub struct TwitchEventSubClient {
 }
 
 impl TwitchEventSubClient {
-    pub fn new(state: Arc<AppState>) -> Self {
+    pub fn new(state: Arc<AppState>, community: Arc<CommunityEngine>) -> Self {
         Self {
             state,
+            community,
             active_ws: Mutex::new(None),
             session_gen: AtomicU64::new(0),
             device_poll_gen: AtomicU64::new(0),
@@ -410,6 +413,25 @@ impl TwitchEventSubClient {
             "message": clean
         });
         self.helix_call("POST", "https://api.twitch.tv/helix/chat/messages", Some(&body))
+    }
+
+    pub fn fetch_channel_chatters(&self) -> Result<Vec<Value>, String> {
+        let (_, _, uid) = self.helix_creds()?;
+        let url = format!(
+            "https://api.twitch.tv/helix/chat/chatters?broadcaster_id={uid}&moderator_id={uid}&first=100"
+        );
+        let resp = self.helix_call("GET", &url, None).map_err(|e| {
+            if e.contains("401") || e.contains("403") {
+                "Tu token de Twitch no tiene el permiso moderator:read:chatters. Reconecta tu cuenta en Configuración para importar la lista completa.".to_string()
+            } else {
+                e
+            }
+        })?;
+        Ok(resp
+            .get("data")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default())
     }
 
     pub fn send_announcement(&self, message: &str, color: &str) -> Result<Value, String> {
@@ -1118,6 +1140,9 @@ impl TwitchEventSubClient {
                     }),
                     true,
                 );
+                if let Some(reply) = self.community.on_channel_point_redemption(&user, reward) {
+                    let _ = self.send_helix_chat_message(&reply);
+                }
             }
             _ => {}
         }

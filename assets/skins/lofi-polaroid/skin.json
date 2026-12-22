@@ -1,0 +1,55 @@
+{
+  "id": "lofi-polaroid",
+  "name": "Lo-Fi Polaroid",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Marco Polaroid nostálgico ideal para columnas verticales 2:3 y 9:16, con cinta washi, lluvia en ventana, grano de película y 8 paletas.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 490,
+  "recommended_height": 162,
+  "tags": ["polaroid", "lofi", "vertical", "aesthetic"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Película / Paleta",
+      "type": "select",
+      "default": "warm-film",
+      "choices": [
+        { "value": "warm-film", "label": "Película Cálida" },
+        { "value": "sepia-cafe", "label": "Café Sepia" },
+        { "value": "rainy-night", "label": "Noche de Lluvia" },
+        { "value": "sunset-tape", "label": "Cinta Atardecer" },
+        { "value": "sakura-film", "label": "Rollo Sakura" },
+        { "value": "forest-cabin", "label": "Cabaña en Bosque" },
+        { "value": "midnight-indigo", "label": "Índigo Medianoche" },
+        { "value": "pastel-mint", "label": "Menta Nostalgia" }
+      ]
+    },
+    {
+      "key": "washiTape",
+      "label": "Cinta washi adhesiva",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "windowRain",
+      "label": "Gotas de lluvia sutiles",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "filmGrain",
+      "label": "Textura grano analógico",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "handwrittenTitle",
+      "label": "Tipografía editorial serif",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

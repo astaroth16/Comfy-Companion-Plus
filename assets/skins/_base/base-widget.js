@@ -7,6 +7,7 @@
 
   const params = new URLSearchParams(window.location.search);
   const pinnedSkin = params.get("skin") || "";
+  const aspectParam = params.get("aspect") || "";
   const initialSkin = root.getAttribute("data-skin") || "";
 
   const slots = {
@@ -229,6 +230,9 @@
     root.setAttribute("data-show-artwork", cfg.show_artwork !== false ? "true" : "false");
     root.setAttribute("data-show-progress", cfg.show_progress !== false ? "true" : "false");
     root.setAttribute("data-show-source", cfg.show_source_badge !== false ? "true" : "false");
+    const prevAspect = root.getAttribute("data-aspect") || "horizontal";
+    const nextAspect = aspectParam || cfg.layout_aspect || "horizontal";
+    root.setAttribute("data-aspect", nextAspect);
     root.setAttribute("data-viz-style", cfg.viz_style || "auto");
     root.setAttribute("data-viz-pos", cfg.viz_position || "both");
     root.setAttribute("data-show-album", cfg.show_album !== false ? "true" : "false");
@@ -278,6 +282,9 @@
 
     updateArtwork(media);
     applySkinOptions(payload);
+    if (nextAspect !== prevAspect) {
+      requestAnimationFrame(() => refreshStaticVizCache());
+    }
     refreshStaticVizCache();
     if (resolveVizStyle() === "off") {
       disconnectAudioSSE();
@@ -391,6 +398,41 @@
         pick("--mn-accent") || "#7c6cff",
         "#ec4899",
         "#38bdf8",
+      ];
+    }
+    if (skin === "holo-prism") {
+      return [
+        pick("--hp-accent") || "#ff71ce",
+        pick("--hp-accent-2") || "#01cdfe",
+        "#b967ff",
+      ];
+    }
+    if (skin === "arcade-crt") {
+      return [
+        pick("--ac-accent") || "#39ff14",
+        pick("--ac-accent-2") || "#ffcc00",
+        "#00e5ff",
+      ];
+    }
+    if (skin === "kawaii-pastel") {
+      return [
+        pick("--kp-accent") || "#ff8fab",
+        pick("--kp-accent-2") || "#a2d2ff",
+        "#cdb4db",
+      ];
+    }
+    if (skin === "tactical-mecha") {
+      return [
+        pick("--tm-accent") || "#00f0ff",
+        pick("--tm-accent-2") || "#ff9f1c",
+        "#f43f5e",
+      ];
+    }
+    if (skin === "lofi-polaroid") {
+      return [
+        pick("--lp-accent") || "#e07a5f",
+        pick("--lp-accent-2") || "#81b29a",
+        "#f2cc8f",
       ];
     }
     return ["#a855f7", "#ec4899", "#38bdf8"];

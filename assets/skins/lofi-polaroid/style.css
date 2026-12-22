@@ -1,0 +1,108 @@
+/* NowBar Skin: Lo-Fi Polaroid (Instant Film Frame - shines in 2:3 & 9:16!) */
+.nb-widget[data-skin="lofi-polaroid"] {
+  --lp-paper: #faf5ea;
+  --lp-border: #e6dcc8;
+  --lp-accent: #d97757;
+  --lp-accent-2: #6b9080;
+  --lp-text: #2e261f;
+  --lp-sub: #6c5f52;
+  --lp-tape: rgba(244, 162, 97, 0.58);
+  font-family: "Georgia", "Palatino Linotype", serif;
+  padding: 12px 10px 10px;
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="sepia-cafe"] {
+  --lp-paper: #f0e4d0; --lp-border: #d4bfa0; --lp-accent: #8d5524; --lp-accent-2: #a47148; --lp-text: #362214; --lp-sub: #6f4e37; --lp-tape: rgba(164, 113, 72, 0.48);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="rainy-night"] {
+  --lp-paper: #1f2836; --lp-border: #324156; --lp-accent: #7cc4fa; --lp-accent-2: #94a3b8; --lp-text: #f1f5f9; --lp-sub: #94a3b8; --lp-tape: rgba(124, 196, 250, 0.42);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="sunset-tape"] {
+  --lp-paper: #ffefe2; --lp-border: #f3c8ad; --lp-accent: #e05a47; --lp-accent-2: #f4a261; --lp-text: #3a1f1b; --lp-sub: #7d4a42; --lp-tape: rgba(224, 90, 71, 0.45);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="sakura-film"] {
+  --lp-paper: #fff2f6; --lp-border: #f2ccd8; --lp-accent: #d96b90; --lp-accent-2: #8ab8a8; --lp-text: #3c212b; --lp-sub: #7f5364; --lp-tape: rgba(244, 166, 194, 0.56);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="forest-cabin"] {
+  --lp-paper: #232d26; --lp-border: #3b4a3f; --lp-accent: #d4a373; --lp-accent-2: #8ab17d; --lp-text: #f2f5ee; --lp-sub: #b4c2b0; --lp-tape: rgba(212, 163, 115, 0.46);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="midnight-indigo"] {
+  --lp-paper: #1d1c32; --lp-border: #37345a; --lp-accent: #c4b5fd; --lp-accent-2: #fda4af; --lp-text: #f5f3ff; --lp-sub: #b6b1d6; --lp-tape: rgba(196, 181, 253, 0.42);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-palette="pastel-mint"] {
+  --lp-paper: #ebf7f2; --lp-border: #c6e2d6; --lp-accent: #3d8c78; --lp-accent-2: #e07a5f; --lp-text: #1c3630; --lp-sub: #4d7067; --lp-tape: rgba(61, 140, 120, 0.36);
+}
+
+.nb-widget[data-skin="lofi-polaroid"] .nb-card {
+  position: relative;
+  border-radius: 6px;
+  padding: 12px 14px 16px;
+  gap: 14px;
+  background: var(--lp-paper);
+  border: 1.5px solid var(--lp-border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-aspect^="vertical-"] .nb-card {
+  padding: 18px 16px 26px;
+}
+
+.nb-widget[data-skin="lofi-polaroid"] .nb-ornaments {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible;
+}
+.nb-widget[data-skin="lofi-polaroid"] .orn-tape {
+  position: absolute; top: -10px; left: 50%; width: 72px; height: 18px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: var(--lp-tape);
+  border-left: 1px dashed rgba(255, 255, 255, 0.35);
+  border-right: 1px dashed rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-washitape="false"] .orn-tape { display: none; }
+
+.nb-widget[data-skin="lofi-polaroid"] .orn-grain {
+  position: absolute; inset: 0; border-radius: 6px; opacity: 0.08;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.65) 0.7px, transparent 0);
+  background-size: 4px 4px;
+}
+.nb-widget[data-skin="lofi-polaroid"][data-opt-filmgrain="false"] .orn-grain { display: none; }
+
+.nb-widget[data-skin="lofi-polaroid"] .orn-rain {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 6px;
+}
+.nb-widget[data-skin="lofi-polaroid"] .orn-rain span {
+  position: absolute; top: -14px; width: 1.5px; height: 16px;
+  background: linear-gradient(to bottom, transparent, var(--lp-accent));
+  opacity: 0.36;
+  animation: lp-rain-fall 2.6s linear infinite;
+}
+.nb-widget[data-skin="lofi-polaroid"] .orn-rain .r1 { left: 18%; animation-delay: 0s; }
+.nb-widget[data-skin="lofi-polaroid"] .orn-rain .r2 { left: 54%; animation-delay: 0.9s; }
+.nb-widget[data-skin="lofi-polaroid"] .orn-rain .r3 { left: 82%; animation-delay: 1.7s; }
+.nb-widget[data-skin="lofi-polaroid"][data-opt-windowrain="false"] .orn-rain { display: none; }
+.nb-widget[data-skin="lofi-polaroid"][data-state="stopped"]:not([data-demo="true"]) .orn-rain span { animation-play-state: paused; }
+@keyframes lp-rain-fall {
+  0% { transform: translateY(-10px); opacity: 0; }
+  25% { opacity: 0.38; }
+  100% { transform: translateY(420px); opacity: 0; }
+}
+
+.nb-widget[data-skin="lofi-polaroid"] .nb-artwork-wrap {
+  width: 98px; height: 98px; border-radius: 3px;
+  border: 2px solid var(--lp-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+.nb-widget[data-skin="lofi-polaroid"] .nb-body { gap: 4px; position: relative; z-index: 2; }
+.nb-widget[data-skin="lofi-polaroid"] .nb-source-badge {
+  font-family: "Segoe UI", sans-serif; font-size: 9px; font-weight: 800; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 2px 8px; border-radius: 2px;
+  background: var(--lp-accent); color: #ffffff;
+}
+.nb-widget[data-skin="lofi-polaroid"] .nb-status-label { font-family: "Consolas", monospace; font-size: 9.5px; color: var(--lp-sub); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-visualizer span { width: 3px; border-radius: 2px; background: linear-gradient(to top, var(--lp-accent), var(--lp-accent-2)); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-title { font-size: 18px; font-weight: 700; color: var(--lp-text); font-style: italic; }
+.nb-widget[data-skin="lofi-polaroid"][data-opt-handwrittentitle="false"] .nb-title { font-family: "Segoe UI", sans-serif; font-style: normal; }
+.nb-widget[data-skin="lofi-polaroid"] .nb-artist { font-family: "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; color: var(--lp-accent); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-album { font-family: "Segoe UI", sans-serif; font-size: 11px; color: var(--lp-sub); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-progress-track { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--lp-sub) 22%, transparent); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-progress-fill { border-radius: 999px; background: linear-gradient(90deg, var(--lp-accent), var(--lp-accent-2)); }
+.nb-widget[data-skin="lofi-polaroid"] .nb-progress-knob { display: none; }
+.nb-widget[data-skin="lofi-polaroid"] .nb-time-row { font-family: "Consolas", monospace; font-size: 10px; color: var(--lp-sub); }

@@ -1,0 +1,94 @@
+/* NowBar Skin: Tactical Mecha HUD */
+.nb-widget[data-skin="tactical-mecha"] {
+  --tm-bg: rgba(12, 18, 28, 0.94);
+  --tm-panel: rgba(20, 30, 48, 0.94);
+  --tm-accent: #00f0ff;
+  --tm-accent-2: #ff9f1c;
+  --tm-text: #f0f9ff;
+  --tm-sub: #94a3b8;
+  font-family: "Consolas", "Segoe UI", monospace;
+  padding: 8px;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="eva-purple"] {
+  --tm-bg: rgba(20, 11, 34, 0.95); --tm-panel: rgba(32, 18, 52, 0.95); --tm-accent: #a855f7; --tm-accent-2: #84cc16; --tm-text: #f5f3ff; --tm-sub: #c4b5fd;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="stealth-amber"] {
+  --tm-bg: rgba(14, 14, 16, 0.96); --tm-panel: rgba(24, 24, 28, 0.96); --tm-accent: #f59e0b; --tm-accent-2: #facc15; --tm-text: #fffbeb; --tm-sub: #d6d3d1;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="desert-ops"] {
+  --tm-bg: rgba(32, 26, 18, 0.95); --tm-panel: rgba(46, 38, 26, 0.95); --tm-accent: #e9c46a; --tm-accent-2: #e76f51; --tm-text: #fefae0; --tm-sub: #d4a373;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="crimson-mech"] {
+  --tm-bg: rgba(26, 10, 12, 0.95); --tm-panel: rgba(42, 16, 20, 0.95); --tm-accent: #f43f5e; --tm-accent-2: #fbbf24; --tm-text: #fff1f2; --tm-sub: #fda4af;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="arctic-recon"] {
+  --tm-bg: rgba(15, 23, 32, 0.94); --tm-panel: rgba(24, 38, 52, 0.94); --tm-accent: #7dd3fc; --tm-accent-2: #38bdf8; --tm-text: #f0f9ff; --tm-sub: #bae6fd;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="toxic-hazard"] {
+  --tm-bg: rgba(12, 20, 10, 0.95); --tm-panel: rgba(20, 32, 16, 0.95); --tm-accent: #a3e635; --tm-accent-2: #facc15; --tm-text: #f7fee7; --tm-sub: #bef264;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-palette="titanium-white"] {
+  --tm-bg: rgba(241, 245, 249, 0.95); --tm-panel: rgba(226, 232, 240, 0.95); --tm-accent: #0284c7; --tm-accent-2: #f97316; --tm-text: #0f172a; --tm-sub: #475569;
+}
+
+.nb-widget[data-skin="tactical-mecha"] .nb-card {
+  position: relative;
+  border-radius: 2px;
+  padding: 14px 16px 18px;
+  gap: 15px;
+  background: linear-gradient(135deg, var(--tm-panel), var(--tm-bg));
+  border: 2px solid var(--tm-accent);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-chamferstyle="false"] .nb-card {
+  clip-path: none;
+  border-radius: 6px;
+}
+
+.nb-widget[data-skin="tactical-mecha"] .nb-ornaments {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+}
+.nb-widget[data-skin="tactical-mecha"] .orn-hazard {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+  background: repeating-linear-gradient(-45deg, var(--tm-accent-2) 0 8px, rgba(0, 0, 0, 0.72) 8px 16px);
+  opacity: 0.78;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-hazardstripe="false"] .orn-hazard { display: none; }
+
+.nb-widget[data-skin="tactical-mecha"] .orn-telemetry {
+  position: absolute; right: 14px; top: 7px;
+  font-size: 8.5px; letter-spacing: 0.14em; font-weight: 800; color: var(--tm-accent); opacity: 0.72;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-telemetrycode="false"] .orn-telemetry { display: none; }
+
+.nb-widget[data-skin="tactical-mecha"] .orn-radar {
+  position: absolute; right: 14px; bottom: 16px; width: 30px; height: 30px; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--tm-accent) 65%, transparent);
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--tm-accent) 55%, transparent) 0deg, transparent 85deg, transparent 360deg);
+  opacity: 0.55;
+  animation: tm-radar-spin 3.2s linear infinite;
+}
+.nb-widget[data-skin="tactical-mecha"][data-opt-hudradar="false"] .orn-radar { display: none; }
+.nb-widget[data-skin="tactical-mecha"][data-state="stopped"]:not([data-demo="true"]) .orn-radar { animation-play-state: paused; }
+@keyframes tm-radar-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.nb-widget[data-skin="tactical-mecha"] .nb-artwork-wrap {
+  width: 96px; height: 96px; border-radius: 2px;
+  border: 2px solid var(--tm-accent);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.nb-widget[data-skin="tactical-mecha"] .nb-body { gap: 4px; position: relative; z-index: 2; }
+.nb-widget[data-skin="tactical-mecha"] .nb-source-badge {
+  font-size: 9.5px; font-weight: 800; padding: 2px 8px;
+  background: var(--tm-accent); color: #050a12; text-transform: uppercase; letter-spacing: 0.08em;
+}
+.nb-widget[data-skin="tactical-mecha"] .nb-status-label { font-size: 9.5px; font-weight: 800; color: var(--tm-accent-2); }
+.nb-widget[data-skin="tactical-mecha"] .nb-visualizer span { width: 3.5px; background: linear-gradient(to top, var(--tm-accent), var(--tm-accent-2)); }
+.nb-widget[data-skin="tactical-mecha"] .nb-title { font-size: 17px; font-weight: 800; text-transform: uppercase; color: var(--tm-text); letter-spacing: 0.03em; }
+.nb-widget[data-skin="tactical-mecha"] .nb-artist { font-size: 12.5px; font-weight: 700; color: var(--tm-accent); }
+.nb-widget[data-skin="tactical-mecha"] .nb-album { font-size: 10.5px; color: var(--tm-sub); }
+.nb-widget[data-skin="tactical-mecha"] .nb-progress-track { height: 7px; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--tm-accent); }
+.nb-widget[data-skin="tactical-mecha"] .nb-progress-fill { background: linear-gradient(90deg, var(--tm-accent), var(--tm-accent-2)); }
+.nb-widget[data-skin="tactical-mecha"] .nb-progress-knob { display: none; }
+.nb-widget[data-skin="tactical-mecha"] .nb-time-row { font-size: 10px; color: var(--tm-sub); font-weight: 700; }

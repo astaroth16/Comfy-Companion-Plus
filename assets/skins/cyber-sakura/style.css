@@ -361,3 +361,11 @@
   font-size: 10.5px;
   color: var(--cs-sub);
 }
+
+/* Vertical 2:3 & 9:16 ornament adjustments */
+.nb-widget[data-skin="cyber-sakura"][data-aspect^="vertical-"] .orn-jp {
+  right: 50%;
+  bottom: 64px;
+  transform: translateX(50%);
+  font-size: 32px;
+}

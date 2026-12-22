@@ -1,0 +1,55 @@
+{
+  "id": "arcade-crt",
+  "name": "Arcade CRT",
+  "author": "ComfyCompanion",
+  "version": "2.1.0",
+  "description": "Gabinete arcade retro con marco CRT de fósforo, botones iluminados, scanlines, insignia INSERT COIN y 8 paletas clásicas.",
+  "template": "modular",
+  "style": "style.css",
+  "script": "skin.js",
+  "recommended_width": 520,
+  "recommended_height": 168,
+  "tags": ["arcade", "crt", "retro", "gaming"],
+  "options": [
+    {
+      "key": "palette",
+      "label": "Gabinete / Fósforo",
+      "type": "select",
+      "default": "phosphor-green",
+      "choices": [
+        { "value": "phosphor-green", "label": "Fósforo Verde" },
+        { "value": "cabinet-red", "label": "Gabinete Rojo" },
+        { "value": "amber-terminal", "label": "Terminal Ámbar" },
+        { "value": "neogeo-gold", "label": "NeoGeo Dorado" },
+        { "value": "sega-blue", "label": "Arcade Azul" },
+        { "value": "dreamcast-white", "label": "Clásico Blanco" },
+        { "value": "purple-cabinet", "label": "Salón Violeta" },
+        { "value": "cyber-amber", "label": "Cyber Cian/Ámbar" }
+      ]
+    },
+    {
+      "key": "crtBezel",
+      "label": "Marco biselado CRT",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "arcadeButtons",
+      "label": "Botones arcade decorativos",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "phosphorScan",
+      "label": "Scanlines de fósforo",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "coinBadge",
+      "label": "Etiqueta 1P / COIN",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

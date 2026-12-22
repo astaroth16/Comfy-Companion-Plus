@@ -1,3 +1,4 @@
+use crate::community::CommunityEngine;
 use crate::state::{now_unix_ms, AppState};
 use crate::winhttp_client::http_request;
 use serde_json::{json, Value};
@@ -21,6 +22,7 @@ pub struct EmoteEngine {
     emotes: RwLock<HashMap<String, EmoteDef>>,
     combos: Mutex<HashMap<String, ComboEntry>>,
     counts: Mutex<(usize, usize, usize)>, // (7tv, bttv, ffz)
+    community: Mutex<Option<Arc<CommunityEngine>>>,
 }
 
 const BUILTIN_EMOTES: [(&str, &str, &str); 10] = [
@@ -44,6 +46,13 @@ impl EmoteEngine {
             emotes: RwLock::new(map),
             combos: Mutex::new(HashMap::new()),
             counts: Mutex::new((0, 0, 0)),
+            community: Mutex::new(None),
+        }
+    }
+
+    pub fn set_community(&self, community: Arc<CommunityEngine>) {
+        if let Ok(mut g) = self.community.lock() {
+            *g = Some(community);
         }
     }
 
@@ -350,6 +359,11 @@ impl EmoteEngine {
                         "tier": tier
                     }),
                 );
+                if let Ok(g) = self.community.lock() {
+                    if let Some(ref comm) = *g {
+                        comm.on_emote_combo(&em.name, &em.url, total_count);
+                    }
+                }
             }
         }
     }
