@@ -47,14 +47,16 @@ fn main() {
         );
     } else if target_env == "msvc" {
         let res_path = out_dir.join("app_res.res");
-        let status = Command::new("rc.exe")
-            .arg(format!("/fo{}", res_path.display()))
+        let rc_exe = find_rc_exe();
+        let status = Command::new(&rc_exe)
+            .args(["/nologo", "/fo"])
+            .arg(&res_path)
             .arg("app.rc")
             .status()
-            .expect("Failed to execute rc.exe to compile app.rc");
+            .unwrap_or_else(|e| panic!("Failed to execute {} to compile app.rc: {e}", rc_exe.display()));
 
         if !status.success() {
-            panic!("rc.exe failed with status {status}");
+            panic!("rc.exe ({}) failed with status {status}", rc_exe.display());
         }
 
         println!(
@@ -62,4 +64,26 @@ fn main() {
             res_path.display()
         );
     }
+}
+
+#[allow(dead_code)]
+fn find_rc_exe() -> PathBuf {
+    if Command::new("rc.exe").arg("/?").output().is_ok() {
+        return PathBuf::from("rc.exe");
+    }
+
+    let kits_bin = PathBuf::from(r"C:\Program Files (x86)\Windows Kits\10\bin");
+    if let Ok(entries) = std::fs::read_dir(&kits_bin) {
+        let mut versions: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok())
+            .map(|e| e.path().join("x64").join("rc.exe"))
+            .filter(|p| p.is_file())
+            .collect();
+        versions.sort();
+        if let Some(latest) = versions.pop() {
+            return latest;
+        }
+    }
+
+    PathBuf::from("rc.exe")
 }
