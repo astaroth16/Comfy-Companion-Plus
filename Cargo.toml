@@ -1,6 +1,6 @@
 [package]
 name = "comfy-companion"
-version = "3.2.0-alpha.1"
+version = "3.2.0-alpha.2"
 edition = "2021"
 description = "Standalone portable Rust stream companion for Twitch, Kick, YouTube, OBS, Soundboard & NowBar SMTC Music"
 

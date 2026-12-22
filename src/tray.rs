@@ -152,7 +152,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         };
 
         let tip = format!(
-            "Comfy Companion Plus v3.2.0-alpha.1 (127.0.0.1:{})",
+            "Comfy Companion Plus v3.2.0-alpha.2 (127.0.0.1:{})",
             state.bound_port()
         );
         let tip_u16: Vec<u16> = tip.encode_utf16().take(127).collect();

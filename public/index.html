@@ -5923,7 +5923,10 @@
       const transport = kStatus?.transport || '';
       const err = kStatus?.error || '';
       const authMode = kStatus?.authMode || kAuth?.authMode || '';
-      const hasBuiltInBroker = Boolean(kStatus?.hasBuiltInBroker);
+      if (kStatus && typeof kStatus.hasBuiltInBroker === 'boolean') {
+        window._kickHasBuiltInBroker = kStatus.hasBuiltInBroker;
+      }
+      const hasBuiltInBroker = Boolean(window._kickHasBuiltInBroker);
 
       const builtinNote = document.getElementById('kick-broker-builtin-note');
       const cfgBox = document.getElementById('kick-broker-config-box');

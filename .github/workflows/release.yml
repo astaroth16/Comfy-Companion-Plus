@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag de release (ej: v3.2.0-alpha.1)'
+        description: 'Tag de release (ej: v3.2.0-alpha.2)'
         required: true
-        default: 'v3.2.0-alpha.1'
+        default: 'v3.2.0-alpha.2'
         type: string
       prerelease:
         description: 'Marcar como pre-release'

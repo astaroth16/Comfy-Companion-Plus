@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/app_icon.png" alt="Comfy Companion Plus Icon" width="96" height="96" />
-  <h1>Comfy Companion Plus <code>v3.2.0-alpha.1</code></h1>
+  <h1>Comfy Companion Plus <code>v3.2.0-alpha.2</code></h1>
   <p><strong>Estudio local multiplataforma en un solo ejecutable para Twitch, Kick y YouTube Live</strong></p>
   <p>
     <a href="https://github.com/astaroth16/Comfy-Companion-Plus/releases"><strong>Descargar Release para Windows (Portable .zip / .exe)</strong></a>
@@ -42,7 +42,7 @@ Aplicación **100% local, portable y autónoma** escrita en Rust que unifica en 
 
 ## Cómo usar la versión portable (Windows)
 
-1. Descargá `ComfyCompanionPlus-v3.2.0-alpha.1-Windows-Portable.zip` (o el ejecutable `comfy-companion.exe`) desde [**GitHub Releases**](https://github.com/astaroth16/Comfy-Companion-Plus/releases) y descomprimilo en una carpeta.
+1. Descargá `ComfyCompanionPlus-v3.2.0-alpha.2-Windows-Portable.zip` (o el ejecutable `comfy-companion.exe`) desde [**GitHub Releases**](https://github.com/astaroth16/Comfy-Companion-Plus/releases) y descomprimilo en una carpeta.
 2. Ejecutá `comfy-companion.exe`.
 3. Se abrirá el **Panel de Control** en `http://127.0.0.1:3800` y quedará el icono de **Comfy Companion Plus** en la bandeja del sistema junto al reloj de Windows.
 

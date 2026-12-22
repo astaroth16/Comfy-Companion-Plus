@@ -1,8 +1,8 @@
 1 ICON "assets/app_icon.ico"
 
 1 VERSIONINFO
-FILEVERSION 3,2,0,1
-PRODUCTVERSION 3,2,0,1
+FILEVERSION 3,2,0,2
+PRODUCTVERSION 3,2,0,2
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x2L
 FILEOS 0x40004L
@@ -15,11 +15,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Comfy Companion Plus\0"
             VALUE "FileDescription", "Comfy Companion Plus (Twitch + Kick + YouTube)\0"
-            VALUE "FileVersion", "3.2.0-alpha.1\0"
+            VALUE "FileVersion", "3.2.0-alpha.2\0"
             VALUE "InternalName", "comfy-companion\0"
             VALUE "OriginalFilename", "comfy-companion.exe\0"
             VALUE "ProductName", "Comfy Companion Plus\0"
-            VALUE "ProductVersion", "3.2.0-alpha.1\0"
+            VALUE "ProductVersion", "3.2.0-alpha.2\0"
         END
     END
     BLOCK "VarFileInfo"

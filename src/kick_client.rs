@@ -17,13 +17,19 @@ const KICK_OAUTH_BASE: &str = "https://id.kick.com";
 const KICK_API_BASE: &str = "https://api.kick.com";
 const KICK_DEFAULT_PUSHER_KEY: &str = "34bf7a0ff419a2a775b9";
 const KICK_BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const DEFAULT_FALLBACK_KICK_BROKER_URL: &str = "https://comfy-companion-auth.comfygamerok.workers.dev";
 const BUILTIN_KICK_BROKER_URL: &str = match option_env!("COMFY_KICK_BROKER_URL") {
     Some(s) => s,
-    None => "",
+    None => DEFAULT_FALLBACK_KICK_BROKER_URL,
 };
 
 pub fn default_kick_broker_url() -> &'static str {
-    BUILTIN_KICK_BROKER_URL.trim()
+    let env_val = BUILTIN_KICK_BROKER_URL.trim().trim_end_matches('/');
+    if env_val.is_empty() {
+        DEFAULT_FALLBACK_KICK_BROKER_URL
+    } else {
+        env_val
+    }
 }
 
 pub fn normalize_broker_url(raw: &str) -> Result<String, String> {
@@ -2153,6 +2159,19 @@ mod tests {
 
     #[test]
     fn test_build_broker_oauth_url() {
+        let kc_default = test_kick_client();
+        let def_res = kc_default
+            .build_broker_oauth_authorize_url("", "127.0.0.1")
+            .unwrap();
+        assert_eq!(def_res["ok"], json!(true));
+        assert_eq!(def_res["mode"], json!("broker"));
+        assert!(
+            def_res["url"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://comfy-companion-auth.comfygamerok.workers.dev/kick/login?")
+        );
+
         let kc = test_kick_client();
         let res = kc
             .build_broker_oauth_authorize_url("https://comfy-auth.example.workers.dev/", "127.0.0.1")
