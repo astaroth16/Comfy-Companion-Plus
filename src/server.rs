@@ -1596,8 +1596,11 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         descEl.textContent = 'Chat y API de Kick conectados. Volviendo al Companion...';
         if (window.opener && !window.opener.closed) {
           try { window.opener.postMessage({ type: 'kick-auth-ok', slug: user.slug || '', username: user.username || '' }, '*'); } catch {}
+          descEl.textContent = 'Chat y API de Kick conectados. Esta ventana se cerrará automáticamente...';
+          setTimeout(() => { window.close(); }, 900);
+        } else {
+          setTimeout(() => { window.location.href = '/'; }, 1400);
         }
-        setTimeout(() => { window.location.href = '/'; }, 1400);
       } catch (e) {
         titleEl.textContent = '❌ Error conectando Kick';
         descEl.textContent = e.message;
@@ -1640,6 +1643,17 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             }
 
             let mut auth_patch = Map::new();
+            if let Some(raw_broker) = body.get("authBrokerUrl").and_then(|v| v.as_str()) {
+                match crate::kick_client::normalize_broker_url(raw_broker) {
+                    Ok(clean_broker) => {
+                        auth_patch.insert("authBrokerUrl".to_string(), Value::String(clean_broker));
+                    }
+                    Err(e) => {
+                        let _ = send_json_error(&mut stream, 400, &e);
+                        return;
+                    }
+                }
+            }
             if let Some(cid) = body.get("clientId").and_then(|v| v.as_str()) {
                 let t = cid.trim();
                 if !t.is_empty() {
@@ -1684,10 +1698,18 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
 
         ("POST", "/api/kick/oauth/start") => {
             let body: Value = parse_body_json(&req.body);
-            let client_id = body.get("clientId").and_then(|v| v.as_str()).unwrap_or("");
-            let client_secret = body.get("clientSecret").and_then(|v| v.as_str()).unwrap_or("");
-            let redirect_uri = body.get("redirectUri").and_then(|v| v.as_str()).unwrap_or("");
-            match ctx.kick.build_oauth_authorize_url(client_id, client_secret, redirect_uri) {
+            let mode = body.get("mode").and_then(|v| v.as_str()).unwrap_or("direct");
+            let res = if mode.eq_ignore_ascii_case("broker") {
+                let broker_url = body.get("brokerUrl").and_then(|v| v.as_str()).unwrap_or("");
+                let redirect_host = body.get("redirectHost").and_then(|v| v.as_str()).unwrap_or("127.0.0.1");
+                ctx.kick.build_broker_oauth_authorize_url(broker_url, redirect_host)
+            } else {
+                let client_id = body.get("clientId").and_then(|v| v.as_str()).unwrap_or("");
+                let client_secret = body.get("clientSecret").and_then(|v| v.as_str()).unwrap_or("");
+                let redirect_uri = body.get("redirectUri").and_then(|v| v.as_str()).unwrap_or("");
+                ctx.kick.build_oauth_authorize_url(client_id, client_secret, redirect_uri)
+            };
+            match res {
                 Ok(val) => { let _ = send_json(&mut stream, 200, &val); }
                 Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
             }

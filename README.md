@@ -65,7 +65,8 @@ Los widgets principales aceptan filtro opcional `?platform=twitch`, `?platform=k
 
 ## Notas de configuración rápida (Kick y YouTube)
 
-- **Kick OAuth 2.1 PKCE:** Por el comportamiento de redirección de Kick, configurá en Kick Developers exactamente `http://localhost:3800/auth/kick/callback` (usando `localhost`, no `127.0.0.1`).
+- **Kick Login 1-Clic (Cloudflare Workers gratis):** Podés desplegar el broker stateless incluido en [`auth-broker/`](auth-broker/README.md) (`$0/mes`, 100.000 req/día, sin base de datos ni secretos en el `.exe`). Configurá la URL resultante en **Configuración → Kick → Opción 1** o como variable `COMFY_KICK_BROKER_URL` en GitHub Actions para incluirla de fábrica en los releases.
+- **Kick OAuth con App propia (avanzado):** Si preferís no usar broker, configurá en Kick Developers exactamente `http://localhost:3800/auth/kick/callback` (usando `localhost`, no `127.0.0.1`). Para solo leer chat, emotes y alertas públicas no hace falta OAuth.
 - **YouTube OAuth 2.0 PKCE:** Configurá en Google Cloud Console `http://127.0.0.1:3800/auth/youtube/callback` con **YouTube Data API v3** habilitada. Si solo querés leer chat y Super Chats públicos sin consumir cuota de API, dejá el modo en `public` o `auto` sin API Key/OAuth y cargá tu `@handle` o URL del directo.
 
 ## Compilar desde el código fuente

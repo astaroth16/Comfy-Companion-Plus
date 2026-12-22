@@ -621,6 +621,8 @@ fn default_companion_state(media_dir: &Path) -> Value {
             "userId": "",
             "username": "",
             "slug": "",
+            "authMode": "",
+            "authBrokerUrl": "",
             "scopes": []
         },
         "youtubeConfig": {
@@ -1293,6 +1295,24 @@ impl AppState {
             .and_then(|v| v.as_str())
             .map(|s| !s.is_empty())
             .unwrap_or(false);
+        let kick_auth_mode = kick_auth
+            .and_then(|a| a.get("authMode"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let saved_kick_broker = kick_auth
+            .and_then(|a| a.get("authBrokerUrl"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/');
+        let builtin_kick_broker = crate::kick_client::default_kick_broker_url();
+        let effective_kick_broker = if !saved_kick_broker.is_empty() {
+            saved_kick_broker.to_string()
+        } else {
+            builtin_kick_broker.to_string()
+        };
+        let has_builtin_kick_broker = !builtin_kick_broker.is_empty();
 
         let yt_cfg = g.companion.get("youtubeConfig");
         let yt_auth = g.companion.get("youtubeAuth");
@@ -1343,6 +1363,9 @@ impl AppState {
                 "connected": g.status.kick_connected,
                 "authenticated": g.status.kick_authenticated,
                 "hasToken": kick_has_token,
+                "authMode": kick_auth_mode,
+                "brokerUrl": effective_kick_broker,
+                "hasBuiltInBroker": has_builtin_kick_broker,
                 "channel": kick_channel,
                 "slug": kick_slug,
                 "username": kick_username,

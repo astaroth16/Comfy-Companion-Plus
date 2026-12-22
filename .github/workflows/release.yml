@@ -43,6 +43,8 @@ jobs:
         run: cargo test -- --test-threads=1
 
       - name: Build Windows release binary
+        env:
+          COMFY_KICK_BROKER_URL: ${{ vars.COMFY_KICK_BROKER_URL }}
         run: cargo build --release
 
       - name: Verify PE .rsrc icon and version resources

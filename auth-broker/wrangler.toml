@@ -1,0 +1,8 @@
+name = "comfy-companion-auth"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# Configurar secretos (nunca los subas al repositorio):
+#   npx wrangler secret put KICK_CLIENT_ID
+#   npx wrangler secret put KICK_CLIENT_SECRET

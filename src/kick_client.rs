@@ -17,6 +17,45 @@ const KICK_OAUTH_BASE: &str = "https://id.kick.com";
 const KICK_API_BASE: &str = "https://api.kick.com";
 const KICK_DEFAULT_PUSHER_KEY: &str = "34bf7a0ff419a2a775b9";
 const KICK_BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const BUILTIN_KICK_BROKER_URL: &str = match option_env!("COMFY_KICK_BROKER_URL") {
+    Some(s) => s,
+    None => "",
+};
+
+pub fn default_kick_broker_url() -> &'static str {
+    BUILTIN_KICK_BROKER_URL.trim()
+}
+
+pub fn normalize_broker_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let low = trimmed.to_ascii_lowercase();
+    let is_https = low.starts_with("https://");
+    let is_local_http = low.starts_with("http://127.0.0.1:")
+        || low == "http://127.0.0.1"
+        || low.starts_with("http://127.0.0.1/")
+        || low.starts_with("http://localhost:")
+        || low == "http://localhost"
+        || low.starts_with("http://localhost/");
+    if !is_https && !is_local_http {
+        return Err(
+            "La URL del Auth Broker debe usar https:// (o http://localhost / http://127.0.0.1 para pruebas locales)."
+                .to_string(),
+        );
+    }
+    let after_scheme = if is_https {
+        &trimmed[8..]
+    } else {
+        &trimmed[7..]
+    };
+    let host_part = after_scheme.split('/').next().unwrap_or("").trim();
+    if host_part.is_empty() || host_part.contains(' ') {
+        return Err("La URL del Auth Broker no tiene un host válido.".to_string());
+    }
+    Ok(trimmed.to_string())
+}
 
 const KICK_COLORS: [&str; 6] = [
     "#53fc18", "#00f0ff", "#ff2a85", "#ffb800", "#a855f7", "#38bdf8",
@@ -25,6 +64,14 @@ const KICK_COLORS: [&str; 6] = [
 enum KickTransport {
     Centrifugo { ws_url: String, token: String },
     Pusher { key: String, cluster: String },
+}
+
+struct KickPkcePending {
+    verifier: String,
+    client_id: String,
+    redirect_uri: String,
+    broker_url: Option<String>,
+    created_at_ms: u64,
 }
 
 pub fn normalize_kick_slug(input: &str) -> String {
@@ -70,7 +117,7 @@ pub struct KickClient {
     active_ws: Mutex<Option<Arc<WinHttpWebSocket>>>,
     reconnect_now: AtomicBool,
     refresh_lock: Mutex<()>,
-    pkce_states: Mutex<HashMap<String, (String, String, String, u64)>>,
+    pkce_states: Mutex<HashMap<String, KickPkcePending>>,
 }
 
 impl KickClient {
@@ -130,6 +177,80 @@ impl KickClient {
     }
 
     // ==================== OAUTH 2.1 + PKCE ====================
+    pub fn build_broker_oauth_authorize_url(
+        &self,
+        broker_url_override: &str,
+        redirect_host: &str,
+    ) -> Result<Value, String> {
+        let comp = self.state.companion_snapshot();
+        let saved_broker = comp
+            .pointer("/kickAuth/authBrokerUrl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
+        let raw_broker = if !broker_url_override.trim().is_empty() {
+            broker_url_override.trim()
+        } else if !saved_broker.is_empty() {
+            saved_broker.as_str()
+        } else {
+            default_kick_broker_url()
+        };
+
+        let clean_broker = normalize_broker_url(raw_broker)?;
+        if clean_broker.is_empty() {
+            return Err(
+                "Primero ingresá la URL del Auth Broker (Cloudflare Worker) o usá la Opción 3 (App propia de Kick Developers)."
+                    .to_string(),
+            );
+        }
+
+        if !broker_url_override.trim().is_empty() {
+            self.state.update_companion(&json!({
+                "kickAuth": { "authBrokerUrl": clean_broker }
+            }));
+        }
+
+        let host = if redirect_host.trim().eq_ignore_ascii_case("localhost") {
+            "localhost"
+        } else {
+            "127.0.0.1"
+        };
+        let port = self.state.bound_port();
+        let (verifier, challenge) = generate_pkce_pair();
+        let state_param = random_token_base64url(24);
+        let now = now_unix_ms();
+
+        if let Ok(mut map) = self.pkce_states.lock() {
+            map.retain(|_, v| now.saturating_sub(v.created_at_ms) < 15 * 60 * 1000);
+            map.insert(
+                state_param.clone(),
+                KickPkcePending {
+                    verifier,
+                    client_id: String::new(),
+                    redirect_uri: format!("http://{host}:{port}/auth/kick/callback"),
+                    broker_url: Some(clean_broker.clone()),
+                    created_at_ms: now,
+                },
+            );
+        }
+
+        let url = format!(
+            "{clean_broker}/kick/login?host={}&port={port}&code_challenge={}&state={}&scope={}",
+            percent_encode(host),
+            percent_encode(&challenge),
+            percent_encode(&state_param),
+            percent_encode(KICK_SCOPES),
+        );
+        Ok(json!({
+            "ok": true,
+            "url": url,
+            "mode": "broker",
+            "brokerUrl": clean_broker
+        }))
+    }
+
     pub fn build_oauth_authorize_url(
         &self,
         client_id: &str,
@@ -175,22 +296,34 @@ impl KickClient {
         let now = now_unix_ms();
 
         if let Ok(mut map) = self.pkce_states.lock() {
-            map.retain(|_, v| now.saturating_sub(v.3) < 15 * 60 * 1000);
+            map.retain(|_, v| now.saturating_sub(v.created_at_ms) < 15 * 60 * 1000);
             map.insert(
                 state_param.clone(),
-                (verifier, clean_id.clone(), clean_redirect.clone(), now),
+                KickPkcePending {
+                    verifier,
+                    client_id: clean_id.clone(),
+                    redirect_uri: clean_redirect.clone(),
+                    broker_url: None,
+                    created_at_ms: now,
+                },
             );
         }
 
+        // Kick's NextJS authorize page rewrites the first occurrence of "127.0.0.1" to "localhost".
+        let sacrificial_param = if clean_redirect.contains("127.0.0.1") {
+            "redirect=127.0.0.1&"
+        } else {
+            ""
+        };
         let url = format!(
-            "{KICK_OAUTH_BASE}/oauth/authorize?response_type=code&client_id={}&redirect_uri={}&scope={}&code_challenge={}&code_challenge_method=S256&state={}",
+            "{KICK_OAUTH_BASE}/oauth/authorize?response_type=code&client_id={}&{sacrificial_param}redirect_uri={}&scope={}&code_challenge={}&code_challenge_method=S256&state={}",
             percent_encode(&clean_id),
             percent_encode(&clean_redirect),
             percent_encode(KICK_SCOPES),
             percent_encode(&challenge),
             percent_encode(&state_param)
         );
-        Ok(json!({ "ok": true, "url": url, "redirectUri": clean_redirect }))
+        Ok(json!({ "ok": true, "url": url, "mode": "direct", "redirectUri": clean_redirect }))
     }
 
     pub fn exchange_oauth_code(&self, code: &str, state_param: &str) -> Result<Value, String> {
@@ -200,39 +333,50 @@ impl KickClient {
             return Err("Falta el código o estado OAuth de Kick.".to_string());
         }
 
-        let (verifier, client_id, redirect_uri, _) = self
+        let pending = self
             .pkce_states
             .lock()
             .ok()
             .and_then(|mut map| map.remove(clean_state))
             .ok_or_else(|| "Estado OAuth de Kick inválido o expirado. Intenta iniciar sesión de nuevo.".to_string())?;
 
-        let client_secret = self
-            .state
-            .companion_snapshot()
-            .pointer("/kickAuth/clientSecret")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim()
-            .to_string();
+        let (token_url, form, auth_mode, broker_saved) = if let Some(broker) = pending.broker_url {
+            let f = format!(
+                "grant_type=authorization_code&code={}&code_verifier={}",
+                percent_encode(clean_code),
+                percent_encode(&pending.verifier)
+            );
+            (format!("{broker}/kick/token"), f, "broker", Some(broker))
+        } else {
+            let client_secret = self
+                .state
+                .companion_snapshot()
+                .pointer("/kickAuth/clientSecret")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
 
-        let mut form = format!(
-            "grant_type=authorization_code&client_id={}&redirect_uri={}&code={}&code_verifier={}",
-            percent_encode(&client_id),
-            percent_encode(&redirect_uri),
-            percent_encode(clean_code),
-            percent_encode(&verifier)
-        );
-        if !client_secret.is_empty() {
-            form.push_str(&format!("&client_secret={}", percent_encode(&client_secret)));
-        }
+            let mut f = format!(
+                "grant_type=authorization_code&client_id={}&redirect_uri={}&code={}&code_verifier={}",
+                percent_encode(&pending.client_id),
+                percent_encode(&pending.redirect_uri),
+                percent_encode(clean_code),
+                percent_encode(&pending.verifier)
+            );
+            if !client_secret.is_empty() {
+                f.push_str(&format!("&client_secret={}", percent_encode(&client_secret)));
+            }
+            (format!("{KICK_OAUTH_BASE}/oauth/token"), f, "direct", None)
+        };
 
         let resp = http_request(
             "POST",
-            &format!("{KICK_OAUTH_BASE}/oauth/token"),
+            &token_url,
             &[
                 ("Content-Type", "application/x-www-form-urlencoded"),
                 ("Accept", "application/json"),
+                ("User-Agent", KICK_BROWSER_UA),
             ],
             Some(form.as_bytes()),
             12_000,
@@ -278,13 +422,18 @@ impl KickClient {
             })
             .unwrap_or_default();
 
+        let mut auth_patch = Map::new();
+        auth_patch.insert("accessToken".to_string(), Value::String(access_token.clone()));
+        auth_patch.insert("refreshToken".to_string(), Value::String(refresh_token));
+        auth_patch.insert("expiresAtMs".to_string(), Value::from(expires_at_ms));
+        auth_patch.insert("scopes".to_string(), Value::Array(scopes));
+        auth_patch.insert("authMode".to_string(), Value::String(auth_mode.to_string()));
+        if let Some(b) = broker_saved {
+            auth_patch.insert("authBrokerUrl".to_string(), Value::String(b));
+        }
+
         self.state.update_companion(&json!({
-            "kickAuth": {
-                "accessToken": access_token,
-                "refreshToken": refresh_token,
-                "expiresAtMs": expires_at_ms,
-                "scopes": scopes
-            }
+            "kickAuth": Value::Object(auth_patch)
         }));
 
         let user_info = self.hydrate_authenticated_user(&access_token)?;
@@ -465,29 +614,59 @@ impl KickClient {
             .unwrap_or("")
             .trim()
             .to_string();
+        let auth_mode = auth
+            .and_then(|a| a.get("authMode"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let saved_broker = auth
+            .and_then(|a| a.get("authBrokerUrl"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let effective_broker = if !saved_broker.is_empty() {
+            normalize_broker_url(&saved_broker).unwrap_or_default()
+        } else {
+            default_kick_broker_url().to_string()
+        };
 
         let needs_refresh = force_refresh
             || (expires_at_ms > 0 && now_unix_ms().saturating_add(120_000) >= expires_at_ms);
 
-        if !needs_refresh || refresh_token.is_empty() || client_id.is_empty() {
+        let use_broker = (auth_mode == "broker" && !effective_broker.is_empty())
+            || (client_id.is_empty() && !effective_broker.is_empty());
+
+        if !needs_refresh || refresh_token.is_empty() || (!use_broker && client_id.is_empty()) {
             return Ok(access_token);
         }
 
-        let mut form = format!(
-            "grant_type=refresh_token&client_id={}&refresh_token={}",
-            percent_encode(&client_id),
-            percent_encode(&refresh_token)
-        );
-        if !client_secret.is_empty() {
-            form.push_str(&format!("&client_secret={}", percent_encode(&client_secret)));
-        }
+        let (token_url, form) = if use_broker {
+            let f = format!(
+                "grant_type=refresh_token&refresh_token={}",
+                percent_encode(&refresh_token)
+            );
+            (format!("{effective_broker}/kick/token"), f)
+        } else {
+            let mut f = format!(
+                "grant_type=refresh_token&client_id={}&refresh_token={}",
+                percent_encode(&client_id),
+                percent_encode(&refresh_token)
+            );
+            if !client_secret.is_empty() {
+                f.push_str(&format!("&client_secret={}", percent_encode(&client_secret)));
+            }
+            (format!("{KICK_OAUTH_BASE}/oauth/token"), f)
+        };
 
         let resp = http_request(
             "POST",
-            &format!("{KICK_OAUTH_BASE}/oauth/token"),
+            &token_url,
             &[
                 ("Content-Type", "application/x-www-form-urlencoded"),
                 ("Accept", "application/json"),
+                ("User-Agent", KICK_BROWSER_UA),
             ],
             Some(form.as_bytes()),
             12_000,
@@ -547,7 +726,10 @@ impl KickClient {
             let _ = http_request(
                 "POST",
                 &format!("{KICK_OAUTH_BASE}/oauth/revoke"),
-                &[("Content-Type", "application/x-www-form-urlencoded")],
+                &[
+                    ("Content-Type", "application/x-www-form-urlencoded"),
+                    ("User-Agent", KICK_BROWSER_UA),
+                ],
                 Some(body.as_bytes()),
                 5_000,
             );
@@ -557,6 +739,7 @@ impl KickClient {
                 "accessToken": "",
                 "refreshToken": "",
                 "expiresAtMs": 0,
+                "authMode": "",
                 "scopes": []
             }
         }));
@@ -1946,5 +2129,63 @@ mod tests {
 
         // Deletion event compiles & runs cleanly
         kc.handle_kick_event("App\\Events\\MessageDeletedEvent", &json!({ "message": { "id": "m2" } }));
+    }
+
+    #[test]
+    fn test_normalize_broker_url() {
+        assert_eq!(normalize_broker_url("").unwrap(), "");
+        assert_eq!(
+            normalize_broker_url("  https://comfy-auth.example.workers.dev/// ").unwrap(),
+            "https://comfy-auth.example.workers.dev"
+        );
+        assert_eq!(
+            normalize_broker_url("http://127.0.0.1:8787/").unwrap(),
+            "http://127.0.0.1:8787"
+        );
+        assert_eq!(
+            normalize_broker_url("http://localhost:8787").unwrap(),
+            "http://localhost:8787"
+        );
+        assert!(normalize_broker_url("http://evil.example.com").is_err());
+        assert!(normalize_broker_url("ftp://example.com").is_err());
+        assert!(normalize_broker_url("https://").is_err());
+    }
+
+    #[test]
+    fn test_build_broker_oauth_url() {
+        let kc = test_kick_client();
+        let res = kc
+            .build_broker_oauth_authorize_url("https://comfy-auth.example.workers.dev/", "127.0.0.1")
+            .unwrap();
+        assert_eq!(res["ok"], json!(true));
+        assert_eq!(res["mode"], json!("broker"));
+        let url = res["url"].as_str().unwrap();
+        assert!(url.starts_with("https://comfy-auth.example.workers.dev/kick/login?"));
+        assert!(url.contains("host=127.0.0.1"));
+        assert!(url.contains("code_challenge="));
+        assert!(url.contains("state="));
+        let guard = kc.pkce_states.lock().unwrap();
+        assert_eq!(guard.len(), 1);
+        let pending = guard.values().next().unwrap();
+        assert_eq!(
+            pending.broker_url.as_deref(),
+            Some("https://comfy-auth.example.workers.dev")
+        );
+    }
+
+    #[test]
+    fn test_build_direct_oauth_url_127_workaround() {
+        let kc = test_kick_client();
+        let res = kc
+            .build_oauth_authorize_url("my-client-id", "my-secret", "http://127.0.0.1:3800/auth/kick/callback")
+            .unwrap();
+        assert_eq!(res["mode"], json!("direct"));
+        let url = res["url"].as_str().unwrap();
+        assert!(url.contains("redirect=127.0.0.1&redirect_uri=http%3A%2F%2F127.0.0.1%3A3800%2Fauth%2Fkick%2Fcallback"));
+
+        let res_lh = kc
+            .build_oauth_authorize_url("my-client-id", "", "http://localhost:3800/auth/kick/callback")
+            .unwrap();
+        assert!(!res_lh["url"].as_str().unwrap().contains("redirect=127.0.0.1&"));
     }
 }
