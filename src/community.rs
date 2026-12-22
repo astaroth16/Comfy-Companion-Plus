@@ -1,6 +1,8 @@
 use crate::state::{now_unix_ms, AppState};
 use serde_json::{json, Map, Value};
+use std::collections::hash_map::RandomState;
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -53,6 +55,7 @@ pub fn default_community_config() -> Value {
             "spinDurationMs": 5500,
             "soundEnabled": true,
             "transparentMode": false,
+            "avoidRepeat": true,
             "announceInChat": true,
             "chatCommand": "!ruleta",
             "chatCommandEnabled": true,
@@ -62,11 +65,11 @@ pub fn default_community_config() -> Value {
             "rewardTriggerEnabled": true,
             "rewardTitleMatch": "Girar Ruleta",
             "segments": [
-                { "id": "seg-1", "label": "Saludo VIP", "color": "#ff2a85", "weight": 2, "message": "¡Te ganaste un saludo VIP especial en vivo!" },
-                { "id": "seg-2", "label": "Beber Agua", "color": "#00f0ff", "weight": 3, "message": "¡Hora de hidratarse! Un buen sorbo de agua." },
-                { "id": "seg-3", "label": "Doble Suerte", "color": "#a855f7", "weight": 2, "message": "¡Giro de buena suerte! +2x energía en el chat." },
-                { "id": "seg-4", "label": "Modo Pro", "color": "#22c55e", "weight": 2, "message": "¡Se activa el modo concentración máxima!" },
-                { "id": "seg-5", "label": "F en el chat", "color": "#f97316", "weight": 2, "message": "¡Todos a spamear F para presentar respetos!" },
+                { "id": "seg-1", "label": "Saludo VIP", "color": "#ff2a85", "weight": 1, "message": "¡Te ganaste un saludo VIP especial en vivo!" },
+                { "id": "seg-2", "label": "Beber Agua", "color": "#00f0ff", "weight": 1, "message": "¡Hora de hidratarse! Un buen sorbo de agua." },
+                { "id": "seg-3", "label": "Doble Suerte", "color": "#a855f7", "weight": 1, "message": "¡Giro de buena suerte! +2x energía en el chat." },
+                { "id": "seg-4", "label": "Modo Pro", "color": "#22c55e", "weight": 1, "message": "¡Se activa el modo concentración máxima!" },
+                { "id": "seg-5", "label": "F en el chat", "color": "#f97316", "weight": 1, "message": "¡Todos a spamear F para presentar respetos!" },
                 { "id": "seg-6", "label": "Elegir Canción", "color": "#eab308", "weight": 1, "message": "¡Premio mayor! Puedes pedir la próxima canción." }
             ],
             "history": []
@@ -199,14 +202,73 @@ impl CommunityEngine {
     }
 
     fn next_rand_unit(&self) -> f64 {
-        let mut x = now_unix_ms()
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(self.rng_counter.fetch_add(1, Ordering::Relaxed).wrapping_mul(1442695040888963407));
+        let mut hasher = RandomState::new().build_hasher();
+        hasher.write_u64(now_unix_ms());
+        hasher.write_u64(self.rng_counter.fetch_add(1, Ordering::Relaxed));
+        let mut x = hasher.finish();
         // SplitMix64 finalizer
         x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
         x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
         x ^= x >> 31;
         ((x >> 11) as f64) / ((1u64 << 53) as f64)
+    }
+
+    fn pick_weighted_wheel_index(
+        &self,
+        segments: &[Value],
+        avoid_repeat: bool,
+        last_id: Option<&str>,
+        last_label: Option<&str>,
+    ) -> usize {
+        if segments.len() <= 1 {
+            return 0;
+        }
+        let mut eligible: Vec<usize> = if avoid_repeat {
+            segments
+                .iter()
+                .enumerate()
+                .filter(|(_, seg)| {
+                    if let Some(lid) = last_id.filter(|s| !s.is_empty()) {
+                        seg.get("id").and_then(|v| v.as_str()).unwrap_or("") != lid
+                    } else if let Some(ll) = last_label.filter(|s| !s.is_empty()) {
+                        seg.get("label").and_then(|v| v.as_str()).unwrap_or("") != ll
+                    } else {
+                        true
+                    }
+                })
+                .map(|(i, _)| i)
+                .collect()
+        } else {
+            (0..segments.len()).collect()
+        };
+        if eligible.is_empty() {
+            eligible = (0..segments.len()).collect();
+        }
+
+        let mut total_weight = 0.0f64;
+        for &idx in &eligible {
+            let w = segments[idx]
+                .get("weight")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0);
+            total_weight += w.max(0.1);
+        }
+        let mut roll = self.next_rand_unit() * total_weight;
+        let mut chosen_idx = eligible[0];
+        for &idx in &eligible {
+            let w = segments[idx]
+                .get("weight")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0)
+                .max(0.1);
+            if roll < w {
+                chosen_idx = idx;
+                break;
+            }
+            roll -= w;
+            chosen_idx = idx;
+        }
+        chosen_idx
     }
 
     fn community_config(&self) -> Value {
@@ -391,23 +453,38 @@ impl CommunityEngine {
             return Err("La ruleta no tiene opciones configuradas.".to_string());
         }
 
-        let mut total_weight = 0.0f64;
-        for seg in &segments {
-            let w = seg.get("weight").and_then(|v| v.as_f64()).unwrap_or(1.0);
-            total_weight += w.max(0.1);
-        }
-        let mut roll = self.next_rand_unit() * total_weight;
-        let mut chosen_idx = 0usize;
-        for (i, seg) in segments.iter().enumerate() {
-            let w = seg.get("weight").and_then(|v| v.as_f64()).unwrap_or(1.0).max(0.1);
-            if roll <= w {
-                chosen_idx = i;
-                break;
-            }
-            roll -= w;
-            chosen_idx = i;
-        }
+        let avoid_repeat = wheel
+            .get("avoidRepeat")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let mut history = wheel
+            .get("history")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let last_seg_id = history
+            .first()
+            .and_then(|h| h.get("segmentId"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        let last_label = history
+            .first()
+            .and_then(|h| h.get("label"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+
+        let chosen_idx = self.pick_weighted_wheel_index(
+            &segments,
+            avoid_repeat,
+            last_seg_id.as_deref(),
+            last_label.as_deref(),
+        );
         let chosen_seg = segments[chosen_idx].clone();
+        let seg_id = chosen_seg
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         let label = chosen_seg
             .get("label")
             .and_then(|v| v.as_str())
@@ -422,6 +499,7 @@ impl CommunityEngine {
         let spin_id = format!("spin-{}-{}", now_unix_ms(), self.rng_counter.fetch_add(1, Ordering::Relaxed));
         let history_entry = json!({
             "id": spin_id,
+            "segmentId": seg_id,
             "triggeredBy": triggered_by,
             "source": source,
             "label": label,
@@ -429,11 +507,6 @@ impl CommunityEngine {
             "ts": now_unix_ms()
         });
 
-        let mut history = wheel
-            .get("history")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
         history.insert(0, history_entry);
         history.truncate(MAX_WHEEL_HISTORY);
 
@@ -1379,6 +1452,47 @@ mod tests {
         let snap = engine.snapshot();
         let hist = snap.pointer("/config/wheel/history").and_then(|v| v.as_array()).unwrap();
         assert_eq!(hist.len(), 1);
+    }
+
+    #[test]
+    fn wheel_distribution_is_balanced_and_avoids_back_to_back_repeat() {
+        let engine = test_engine();
+        let cfg = engine.community_config();
+        let segs = cfg
+            .pointer("/wheel/segments")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap();
+        assert_eq!(segs.len(), 6);
+
+        // Distribution check across 6,000 draws with avoidRepeat disabled
+        let mut counts = vec![0usize; segs.len()];
+        for _ in 0..6000 {
+            let idx = engine.pick_weighted_wheel_index(&segs, false, None, None);
+            counts[idx] += 1;
+        }
+        for (i, c) in counts.iter().enumerate() {
+            let pct = (*c as f64) * 100.0 / 6000.0;
+            assert!(
+                (13.0..=20.0).contains(&pct),
+                "segment {i} skewed: {c}/6000 ({pct:.2}%)"
+            );
+        }
+
+        // Anti-repeat check across 40 consecutive spins
+        let mut prev_id: Option<String> = None;
+        for _ in 0..40 {
+            let (ev, _) = engine.spin_wheel("RepeatTest", "dashboard").unwrap();
+            let cur_id = ev
+                .pointer("/segment/id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if let Some(ref pid) = prev_id {
+                assert_ne!(&cur_id, pid, "wheel repeated segment {cur_id} back-to-back");
+            }
+            prev_id = Some(cur_id);
+        }
     }
 
     #[test]

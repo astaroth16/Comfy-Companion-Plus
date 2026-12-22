@@ -3300,12 +3300,16 @@
               <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-enabled" checked /> Ruleta habilitada</label>
               <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-sound" checked /> Sonidos de giro y victoria</label>
               <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-transparent" onchange="saveWheelConfig()" /> Solo ruleta (fondo transparente)</label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-avoid-repeat" checked onchange="saveWheelConfig()" /> Evitar repetir seguido</label>
               <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="wh-announce" checked /> Anunciar premio en chat</label>
             </div>
 
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; gap:8px; flex-wrap:wrap;">
               <span style="font-size:12px; font-weight:800; color:var(--px-info);">OPCIONES / SEGMENTOS DE LA RULETA</span>
-              <button style="padding:4px 10px; font-size:12px;" onclick="addWheelSegmentRow()">➕ Añadir Opción</button>
+              <div style="display:flex; gap:6px;">
+                <button style="padding:4px 10px; font-size:12px;" onclick="equalizeWheelWeights()">⚖️ Igualar %</button>
+                <button style="padding:4px 10px; font-size:12px;" onclick="addWheelSegmentRow()">➕ Añadir Opción</button>
+              </div>
             </div>
             <div id="wh-segments-list" style="display:flex; flex-direction:column; gap:8px;"></div>
 
@@ -6496,10 +6500,21 @@
       });
     }
 
+    function updateWheelProbabilityBadges() {
+      const box = document.getElementById('wh-segments-list');
+      if (!box) return;
+      const total = wheelSegmentsDraft.reduce((acc, s) => acc + Math.max(0.1, Number(s?.weight ?? 1) || 1), 0) || 1;
+      box.querySelectorAll('.wh-prob-badge').forEach((badge, i) => {
+        const w = Math.max(0.1, Number(wheelSegmentsDraft[i]?.weight ?? 1) || 1);
+        badge.textContent = `${((w / total) * 100).toFixed(1)}%`;
+      });
+    }
+
     function renderWheelSegmentsEditor() {
       const box = document.getElementById('wh-segments-list');
       if (!box) return;
       box.innerHTML = '';
+      const totalWeight = wheelSegmentsDraft.reduce((acc, s) => acc + Math.max(0.1, Number(s?.weight ?? 1) || 1), 0) || 1;
       wheelSegmentsDraft.forEach((seg, idx) => {
         const row = document.createElement('div');
         row.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
@@ -6514,13 +6529,32 @@
         msg.addEventListener('input', () => { wheelSegmentsDraft[idx].message = msg.value; });
         const wt = document.createElement('input');
         wt.type = 'number'; wt.min = '1'; wt.max = '100'; wt.value = seg.weight ?? 1; wt.title = 'Peso/probabilidad'; wt.style.width = '60px';
-        wt.addEventListener('change', () => { wheelSegmentsDraft[idx].weight = Math.max(1, Number(wt.value || 1)); });
+        wt.addEventListener('input', () => {
+          wheelSegmentsDraft[idx].weight = Math.max(1, Number(wt.value || 1));
+          updateWheelProbabilityBadges();
+        });
+        wt.addEventListener('change', () => {
+          wheelSegmentsDraft[idx].weight = Math.max(1, Number(wt.value || 1));
+          wt.value = wheelSegmentsDraft[idx].weight;
+          updateWheelProbabilityBadges();
+        });
+        const pct = document.createElement('span');
+        pct.className = 'wh-prob-badge';
+        const curW = Math.max(0.1, Number(seg.weight ?? 1) || 1);
+        pct.textContent = `${((curW / totalWeight) * 100).toFixed(1)}%`;
+        pct.style.cssText = 'min-width:44px; text-align:right; font-size:11.5px; font-weight:700; color:var(--px-info); font-variant-numeric:tabular-nums;';
         const del = document.createElement('button');
         del.className = 'btn-danger'; del.style.padding = '5px 8px'; del.textContent = '✕';
         del.addEventListener('click', () => { wheelSegmentsDraft.splice(idx, 1); renderWheelSegmentsEditor(); });
-        row.appendChild(col); row.appendChild(lbl); row.appendChild(msg); row.appendChild(wt); row.appendChild(del);
+        row.appendChild(col); row.appendChild(lbl); row.appendChild(msg); row.appendChild(wt); row.appendChild(pct); row.appendChild(del);
         box.appendChild(row);
       });
+    }
+
+    function equalizeWheelWeights() {
+      wheelSegmentsDraft.forEach((s) => { s.weight = 1; });
+      renderWheelSegmentsEditor();
+      saveWheelConfig();
     }
 
     function addWheelSegmentRow() {
@@ -6640,6 +6674,7 @@
       setC('wh-enabled', wh.enabled !== false);
       setC('wh-sound', wh.soundEnabled !== false);
       setC('wh-transparent', Boolean(wh.transparentMode));
+      setC('wh-avoid-repeat', wh.avoidRepeat !== false);
       setC('wh-announce', wh.announceInChat !== false);
 
       if (Array.isArray(wh.segments) && !document.getElementById('wh-segments-list')?.contains(document.activeElement)) {
@@ -6703,6 +6738,7 @@
             spinDurationMs: Number(document.getElementById('wh-duration').value || 5500),
             soundEnabled: document.getElementById('wh-sound').checked,
             transparentMode: document.getElementById('wh-transparent').checked,
+            avoidRepeat: document.getElementById('wh-avoid-repeat').checked,
             announceInChat: document.getElementById('wh-announce').checked,
             rewardTriggerEnabled: document.getElementById('wh-reward-enabled').checked,
             rewardTitleMatch: document.getElementById('wh-reward-match').value.trim(),

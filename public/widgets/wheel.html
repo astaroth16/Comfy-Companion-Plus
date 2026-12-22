@@ -235,12 +235,28 @@
       });
     }
 
+    const TWO_PI = Math.PI * 2;
+    function getSliceMetrics(segs) {
+      const weights = segs.map((s) => Math.max(0.1, Number(s?.weight ?? 1) || 1));
+      const total = weights.reduce((a, b) => a + b, 0) || 1;
+      const starts = [];
+      const ends = [];
+      let acc = 0;
+      for (let i = 0; i < segs.length; i++) {
+        starts.push(acc);
+        acc += (weights[i] / total) * TWO_PI;
+        ends.push(acc);
+      }
+      if (ends.length > 0) ends[ends.length - 1] = TWO_PI;
+      return { starts, ends, total };
+    }
+
     function drawWheel() {
       const segs = Array.isArray(wheelConfig.segments) && wheelConfig.segments.length > 0
         ? wheelConfig.segments
-        : [{ label: 'Vacía', color: '#334155' }];
+        : [{ label: 'Vacía', color: '#334155', weight: 1 }];
       const n = segs.length;
-      const slice = (Math.PI * 2) / n;
+      const { starts, ends } = getSliceMetrics(segs);
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
       const r = cx - 18;
@@ -250,15 +266,16 @@
       // Outer glow ring
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r + 8, 0, TWO_PI);
       ctx.fillStyle = wheelConfig.accentColor || '#ff2a85';
       ctx.globalAlpha = 0.25;
       ctx.fill();
       ctx.restore();
 
       for (let i = 0; i < n; i++) {
-        const a0 = currentAngle + i * slice - Math.PI / 2;
-        const a1 = a0 + slice;
+        const span = ends[i] - starts[i];
+        const a0 = currentAngle + starts[i] - Math.PI / 2;
+        const a1 = currentAngle + ends[i] - Math.PI / 2;
         const seg = segs[i];
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -272,13 +289,13 @@
 
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(a0 + slice / 2);
+        ctx.rotate((a0 + a1) / 2);
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffffff';
         ctx.shadowColor = 'rgba(0,0,0,0.85)';
         ctx.shadowBlur = 6;
-        const fontSize = n > 10 ? 22 : n > 7 ? 26 : 30;
+        const fontSize = span < 0.38 ? 17 : span < 0.62 ? 22 : span < 0.9 ? 26 : 30;
         ctx.font = `900 ${fontSize}px Rajdhani, Segoe UI, sans-serif`;
         const lbl = String(seg.label || '').slice(0, 20);
         ctx.fillText(lbl, r - 28, 0);
@@ -286,7 +303,7 @@
       }
 
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r, 0, TWO_PI);
       ctx.lineWidth = 8;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
@@ -343,19 +360,23 @@
       isSpinning = true;
       const ev = spinQueue.shift();
       if (ev.wheelConfig) applyWheelConfig(ev.wheelConfig);
-      const segs = wheelConfig.segments || [];
+      const segs = Array.isArray(wheelConfig.segments) && wheelConfig.segments.length > 0
+        ? wheelConfig.segments
+        : [{ label: 'Vacía', color: '#334155', weight: 1 }];
       const n = Math.max(1, segs.length);
-      const slice = (Math.PI * 2) / n;
+      const { starts, ends } = getSliceMetrics(segs);
       const targetIdx = Math.min(n - 1, Math.max(0, Number(ev.segmentIndex || 0)));
 
-      // Pointer is at top (-PI/2); align center of targetIdx under top pointer
-      const jitter = (Math.random() - 0.5) * slice * 0.55;
-      const targetMod = (Math.PI * 2 - (targetIdx * slice + slice / 2) + jitter) % (Math.PI * 2);
-      const normCurrent = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      let delta = (targetMod - normCurrent + Math.PI * 2) % (Math.PI * 2);
+      // Pointer is at top (-PI/2); align target wedge under top pointer
+      const segSpan = ends[targetIdx] - starts[targetIdx];
+      const targetMid = starts[targetIdx] + segSpan / 2;
+      const jitter = (Math.random() - 0.5) * segSpan * 0.55;
+      const targetMod = ((TWO_PI - targetMid + jitter) % TWO_PI + TWO_PI) % TWO_PI;
+      const normCurrent = ((currentAngle % TWO_PI) + TWO_PI) % TWO_PI;
+      let delta = (targetMod - normCurrent + TWO_PI) % TWO_PI;
       const extraSpins = 5 + Math.floor(Math.random() * 3);
       const startAngle = currentAngle;
-      const endAngle = startAngle + extraSpins * Math.PI * 2 + delta;
+      const endAngle = startAngle + extraSpins * TWO_PI + delta;
       const duration = Math.max(2000, Math.min(12000, Number(wheelConfig.spinDurationMs || 5500)));
       const startMs = performance.now();
 
@@ -371,8 +392,15 @@
         currentAngle = startAngle + (endAngle - startAngle) * ease;
         drawWheel();
 
-        const norm = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        const tickIdx = Math.floor(((Math.PI * 2 - norm) % (Math.PI * 2)) / slice);
+        const norm = ((currentAngle % TWO_PI) + TWO_PI) % TWO_PI;
+        const pointerAngle = (TWO_PI - norm) % TWO_PI;
+        let tickIdx = 0;
+        for (let i = 0; i < n; i++) {
+          if (pointerAngle >= starts[i] && pointerAngle < ends[i]) {
+            tickIdx = i;
+            break;
+          }
+        }
         if (tickIdx !== lastTickIdx) {
           lastTickIdx = tickIdx;
           if (t < 0.96) playTick();
