@@ -1077,6 +1077,11 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         }
 
         // ==================== TWITCH AUTH & CONTROL ROUTES ====================
+        ("POST", "/api/window/focus") => {
+            let focused = crate::tray::focus_existing_window();
+            let _ = send_json(&mut stream, 200, &json!({ "ok": true, "focused": focused }));
+        }
+
         ("GET", "/auth/twitch/callback") => {
             const CALLBACK_HTML: &str = r##"<!DOCTYPE html>
 <html lang="es">
@@ -1088,17 +1093,21 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
     .box { background:#1e2238; border:2px solid #9146ff; border-radius:16px; padding:28px 34px; max-width:440px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.5); }
     h2 { margin:0 0 10px; font-size:20px; }
     p { margin:0; font-size:14px; color:#b8c4d8; line-height:1.5; }
+    .back-link { display:inline-block; margin-top:16px; padding:7px 14px; border-radius:8px; border:1px solid #5a6988; color:#d8e2f0; text-decoration:none; font-size:12px; }
+    .back-link:hover { background:#2a3050; }
   </style>
 </head>
 <body>
   <div class="box">
     <h2 id="st-title">🔄 Procesando autorización de Twitch...</h2>
     <p id="st-desc">Validando token y conectando EventSub + Chat...</p>
+    <a id="open-web-link" class="back-link" href="/" style="display:none;">Abrir panel en navegador</a>
   </div>
   <script>
     (async function() {
       const titleEl = document.getElementById('st-title');
       const descEl = document.getElementById('st-desc');
+      const linkEl = document.getElementById('open-web-link');
       const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const query = new URLSearchParams(window.location.search);
       const token = hash.get('access_token');
@@ -1118,11 +1127,15 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         if (!res.ok) throw new Error(data.error || 'Token inválido');
         const login = data.user && data.user.login ? data.user.login : 'tu canal';
         titleEl.textContent = '✅ Cuenta @' + login + ' conectada';
-        descEl.textContent = 'EventSub y Chat listos. Redirigiendo al Companion...';
         if (window.opener && !window.opener.closed) {
           try { window.opener.postMessage({ type: 'twitch-auth-ok', login }, '*'); } catch {}
+          descEl.textContent = 'EventSub y Chat listos. Esta ventana se cerrará automáticamente...';
+          setTimeout(() => { window.close(); }, 900);
+        } else {
+          fetch('/api/window/focus', { method: 'POST' }).catch(() => {});
+          descEl.textContent = 'Conectado correctamente. Ya podés cerrar esta pestaña y volver a Comfy Companion Plus.';
+          linkEl.style.display = 'inline-block';
         }
-        setTimeout(() => { window.location.href = '/'; }, 1400);
       } catch (e) {
         titleEl.textContent = '❌ Error conectando cuenta';
         descEl.textContent = e.message;
@@ -1149,6 +1162,12 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         ("POST", "/api/twitch/disconnect") => {
             ctx.eventsub.disconnect();
             ctx.irc.reconnect();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st);
+            ctx.state.ws_hub.broadcast(
+                "auth:update",
+                json!({ "platform": "twitch", "connected": false, "label": "" }),
+            );
             let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
         }
 
@@ -1178,6 +1197,17 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             match ctx.eventsub.save_and_connect_token(client_id, access_token) {
                 Ok(user) => {
                     ctx.irc.reconnect();
+                    let label = user
+                        .get("login")
+                        .and_then(|v| v.as_str())
+                        .map(|s| format!("@{s}"))
+                        .unwrap_or_default();
+                    let st = ctx.state.status_snapshot();
+                    ctx.state.ws_hub.broadcast("status:update", st);
+                    ctx.state.ws_hub.broadcast(
+                        "auth:update",
+                        json!({ "platform": "twitch", "connected": true, "label": label }),
+                    );
                     let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user }));
                 }
                 Err(e) => {
@@ -1563,17 +1593,21 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
     .box { background:#132018; border:2px solid #53fc18; border-radius:16px; padding:28px 34px; max-width:440px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.5); }
     h2 { margin:0 0 10px; font-size:20px; }
     p { margin:0; font-size:14px; color:#b8d8be; line-height:1.5; }
+    .back-link { display:inline-block; margin-top:16px; padding:7px 14px; border-radius:8px; border:1px solid #3c7a2a; color:#d4f5ca; text-decoration:none; font-size:12px; }
+    .back-link:hover { background:#1f3828; }
   </style>
 </head>
 <body>
   <div class="box">
     <h2 id="st-title">🔄 Procesando autorización de Kick...</h2>
     <p id="st-desc">Intercambiando código PKCE y conectando canal...</p>
+    <a id="open-web-link" class="back-link" href="/" style="display:none;">Abrir panel en navegador</a>
   </div>
   <script>
     (async function() {
       const titleEl = document.getElementById('st-title');
       const descEl = document.getElementById('st-desc');
+      const linkEl = document.getElementById('open-web-link');
       const q = new URLSearchParams(window.location.search);
       const code = q.get('code');
       const state = q.get('state');
@@ -1593,13 +1627,14 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         if (!res.ok || data.ok === false) throw new Error(data.error || 'Error intercambiando código');
         const user = data.user || {};
         titleEl.textContent = '✅ Kick @' + (user.slug || user.username || 'conectado') + ' listo';
-        descEl.textContent = 'Chat y API de Kick conectados. Volviendo al Companion...';
         if (window.opener && !window.opener.closed) {
           try { window.opener.postMessage({ type: 'kick-auth-ok', slug: user.slug || '', username: user.username || '' }, '*'); } catch {}
           descEl.textContent = 'Chat y API de Kick conectados. Esta ventana se cerrará automáticamente...';
           setTimeout(() => { window.close(); }, 900);
         } else {
-          setTimeout(() => { window.location.href = '/'; }, 1400);
+          fetch('/api/window/focus', { method: 'POST' }).catch(() => {});
+          descEl.textContent = 'Conectado correctamente. Ya podés cerrar esta pestaña y volver a Comfy Companion Plus.';
+          linkEl.style.display = 'inline-block';
         }
       } catch (e) {
         titleEl.textContent = '❌ Error conectando Kick';
@@ -1720,7 +1755,21 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("");
             let state_param = body.get("state").and_then(|v| v.as_str()).unwrap_or("");
             match ctx.kick.exchange_oauth_code(code, state_param) {
-                Ok(user) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user })); }
+                Ok(user) => {
+                    let label = user
+                        .get("slug")
+                        .or_else(|| user.get("username"))
+                        .and_then(|v| v.as_str())
+                        .map(|s| format!("@{s}"))
+                        .unwrap_or_default();
+                    let st = ctx.state.status_snapshot();
+                    ctx.state.ws_hub.broadcast("status:update", st);
+                    ctx.state.ws_hub.broadcast(
+                        "auth:update",
+                        json!({ "platform": "kick", "connected": true, "label": label }),
+                    );
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user }));
+                }
                 Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
             }
         }
@@ -1730,13 +1779,33 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             let access_token = body.get("accessToken").and_then(|v| v.as_str()).unwrap_or("");
             let refresh_token = body.get("refreshToken").and_then(|v| v.as_str()).unwrap_or("");
             match ctx.kick.save_direct_token(access_token, refresh_token) {
-                Ok(user) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user })); }
+                Ok(user) => {
+                    let label = user
+                        .get("slug")
+                        .or_else(|| user.get("username"))
+                        .and_then(|v| v.as_str())
+                        .map(|s| format!("@{s}"))
+                        .unwrap_or_default();
+                    let st = ctx.state.status_snapshot();
+                    ctx.state.ws_hub.broadcast("status:update", st);
+                    ctx.state.ws_hub.broadcast(
+                        "auth:update",
+                        json!({ "platform": "kick", "connected": true, "label": label }),
+                    );
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "user": user }));
+                }
                 Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
             }
         }
 
         ("POST", "/api/kick/disconnect") => {
             ctx.kick.disconnect_auth();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st);
+            ctx.state.ws_hub.broadcast(
+                "auth:update",
+                json!({ "platform": "kick", "connected": false, "label": "" }),
+            );
             let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
         }
 
@@ -1803,17 +1872,21 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
     .box { background:#221218; border:2px solid #ff0033; border-radius:16px; padding:28px 34px; max-width:440px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,0.5); }
     h2 { margin:0 0 10px; font-size:20px; }
     p { margin:0; font-size:14px; color:#d8b8c0; line-height:1.5; }
+    .back-link { display:inline-block; margin-top:16px; padding:7px 14px; border-radius:8px; border:1px solid #8a2c40; color:#f5d4dc; text-decoration:none; font-size:12px; }
+    .back-link:hover { background:#3a1822; }
   </style>
 </head>
 <body>
   <div class="box">
     <h2 id="st-title">🔄 Procesando autorización de Google / YouTube...</h2>
     <p id="st-desc">Validando código PKCE y cargando canal...</p>
+    <a id="open-web-link" class="back-link" href="/" style="display:none;">Abrir panel en navegador</a>
   </div>
   <script>
     (async function() {
       const titleEl = document.getElementById('st-title');
       const descEl = document.getElementById('st-desc');
+      const linkEl = document.getElementById('open-web-link');
       const q = new URLSearchParams(window.location.search);
       const code = q.get('code');
       const state = q.get('state');
@@ -1833,11 +1906,15 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
         if (!res.ok || data.ok === false) throw new Error(data.error || 'Error intercambiando código');
         const ch = data.channel || {};
         titleEl.textContent = '✅ YouTube ' + (ch.channelTitle || 'conectado') + ' listo';
-        descEl.textContent = 'Data API v3 y Chat listos. Volviendo al Companion...';
         if (window.opener && !window.opener.closed) {
           try { window.opener.postMessage({ type: 'youtube-auth-ok', channelTitle: ch.channelTitle || '' }, '*'); } catch {}
+          descEl.textContent = 'Data API v3 y Chat listos. Esta ventana se cerrará automáticamente...';
+          setTimeout(() => { window.close(); }, 900);
+        } else {
+          fetch('/api/window/focus', { method: 'POST' }).catch(() => {});
+          descEl.textContent = 'Conectado correctamente. Ya podés cerrar esta pestaña y volver a Comfy Companion Plus.';
+          linkEl.style.display = 'inline-block';
         }
-        setTimeout(() => { window.location.href = '/'; }, 1400);
       } catch (e) {
         titleEl.textContent = '❌ Error conectando YouTube';
         descEl.textContent = e.message;
@@ -1946,7 +2023,20 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("");
             let state_param = body.get("state").and_then(|v| v.as_str()).unwrap_or("");
             match ctx.youtube.exchange_oauth_code(code, state_param) {
-                Ok(ch) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch })); }
+                Ok(ch) => {
+                    let label = ch
+                        .get("channelTitle")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let st = ctx.state.status_snapshot();
+                    ctx.state.ws_hub.broadcast("status:update", st);
+                    ctx.state.ws_hub.broadcast(
+                        "auth:update",
+                        json!({ "platform": "youtube", "connected": true, "label": label }),
+                    );
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch }));
+                }
                 Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
             }
         }
@@ -1956,13 +2046,32 @@ fn handle_connection(mut stream: TcpStream, ctx: Arc<ServerCtx>) {
             let access_token = body.get("accessToken").and_then(|v| v.as_str()).unwrap_or("");
             let refresh_token = body.get("refreshToken").and_then(|v| v.as_str()).unwrap_or("");
             match ctx.youtube.save_direct_token(access_token, refresh_token) {
-                Ok(ch) => { let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch })); }
+                Ok(ch) => {
+                    let label = ch
+                        .get("channelTitle")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let st = ctx.state.status_snapshot();
+                    ctx.state.ws_hub.broadcast("status:update", st);
+                    ctx.state.ws_hub.broadcast(
+                        "auth:update",
+                        json!({ "platform": "youtube", "connected": true, "label": label }),
+                    );
+                    let _ = send_json(&mut stream, 200, &json!({ "ok": true, "channel": ch }));
+                }
                 Err(e) => { let _ = send_json_error(&mut stream, 400, &e); }
             }
         }
 
         ("POST", "/api/youtube/disconnect") => {
             ctx.youtube.disconnect_auth();
+            let st = ctx.state.status_snapshot();
+            ctx.state.ws_hub.broadcast("status:update", st);
+            ctx.state.ws_hub.broadcast(
+                "auth:update",
+                json!({ "platform": "youtube", "connected": false, "label": "" }),
+            );
             let _ = send_json(&mut stream, 200, &json!({ "ok": true }));
         }
 

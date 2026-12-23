@@ -2,6 +2,7 @@ use crate::state::AppState;
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr::{copy_nonoverlapping, null_mut};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{GlobalFree, BOOL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -20,25 +21,36 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-    DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, HICON, HMENU,
-    ICONINFO, IMAGE_ICON, LoadImageW, LR_DEFAULTCOLOR, MF_CHECKED, MF_POPUP, MF_SEPARATOR,
+    DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, HICON,
+    HMENU, ICONINFO, IMAGE_ICON, LoadImageW, LR_DEFAULTCOLOR, MF_CHECKED, MF_POPUP, MF_SEPARATOR,
     MF_STRING, MF_UNCHECKED, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
-    SetForegroundWindow, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TrackPopupMenu,
-    TranslateMessage, WINDOW_EX_STYLE, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_NULL,
-    WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+    TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY,
+    WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayAction {
+    ShowWindow,
+    OpenInBrowser,
+    Exit,
+}
+
 const WM_TRAY_ICON: u32 = WM_USER + 1;
+const WM_SHOW_EXISTING_WINDOW: u32 = WM_USER + 2;
 const ID_TRAY_OPEN_DASHBOARD: usize = 1001;
 const ID_TRAY_COPY_MUSIC_URL: usize = 1002;
 const ID_TRAY_COPY_ALERTS_URL: usize = 1003;
 const ID_TRAY_OPEN_SKINS: usize = 1004;
 const ID_TRAY_OPEN_MEDIA: usize = 1005;
 const ID_TRAY_EXIT: usize = 1006;
+const ID_TRAY_OPEN_BROWSER: usize = 1007;
 const ID_TRAY_SKIN_BASE: usize = 2000;
 const CF_UNICODETEXT_ID: u32 = 13;
 
 static TRAY_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
+static TRAY_CALLBACK: OnceLock<Arc<dyn Fn(TrayAction) + Send + Sync>> = OnceLock::new();
+static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 
 fn to_wide_null(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -91,8 +103,49 @@ pub fn copy_text_to_clipboard(text: &str) -> bool {
     }
 }
 
+pub fn focus_existing_window() -> bool {
+    unsafe {
+        let tray_hwnd = FindWindowW(w!("ComfyCompanionTrayClass"), None);
+        if tray_hwnd.0 != 0 {
+            let _ = PostMessageW(
+                tray_hwnd,
+                WM_SHOW_EXISTING_WINDOW,
+                WPARAM(0),
+                LPARAM(0),
+            );
+            return true;
+        }
+        let main_hwnd = FindWindowW(None, w!("Comfy Companion Plus"));
+        if main_hwnd.0 != 0 {
+            let _ = ShowWindow(main_hwnd, SW_RESTORE);
+            let _ = SetForegroundWindow(main_hwnd);
+            return true;
+        }
+    }
+    false
+}
+
+pub fn stop_tray_loop() {
+    let raw = TRAY_HWND.swap(0, Ordering::SeqCst);
+    if raw != 0 {
+        unsafe {
+            let _ = PostMessageW(HWND(raw), WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 pub fn run_tray_loop(state: Arc<AppState>) {
+    run_tray_loop_with_handler(state, None);
+}
+
+pub fn run_tray_loop_with_handler(
+    state: Arc<AppState>,
+    on_action: Option<Arc<dyn Fn(TrayAction) + Send + Sync>>,
+) {
     let _ = TRAY_STATE.set(Arc::clone(&state));
+    if let Some(cb) = on_action {
+        let _ = TRAY_CALLBACK.set(cb);
+    }
 
     unsafe {
         let hinstance: HINSTANCE = GetModuleHandleW(None)
@@ -112,7 +165,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class_name,
-            w!("Comfy Companion Plus"),
+            w!("Comfy Companion Plus Tray"),
             WS_OVERLAPPEDWINDOW,
             0,
             0,
@@ -127,6 +180,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         if hwnd.0 == 0 {
             return;
         }
+        TRAY_HWND.store(hwnd.0, Ordering::SeqCst);
 
         let hicon = LoadImageW(
             hinstance,
@@ -152,7 +206,7 @@ pub fn run_tray_loop(state: Arc<AppState>) {
         };
 
         let tip = format!(
-            "Comfy Companion Plus v3.2.0-alpha.2 (127.0.0.1:{})",
+            "Comfy Companion Plus v3.2.0 (127.0.0.1:{})",
             state.bound_port()
         );
         let tip_u16: Vec<u16> = tip.encode_utf16().take(127).collect();
@@ -172,10 +226,19 @@ pub fn run_tray_loop(state: Arc<AppState>) {
             DispatchMessageW(&msg);
         }
 
+        TRAY_HWND.store(0, Ordering::SeqCst);
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
         if hicon.0 != 0 {
             let _ = DestroyIcon(hicon);
         }
+    }
+}
+
+fn trigger_open_dashboard(st: &AppState) {
+    if let Some(cb) = TRAY_CALLBACK.get() {
+        cb(TrayAction::ShowWindow);
+    } else {
+        open_url_or_path(&st.dashboard_url());
     }
 }
 
@@ -186,11 +249,17 @@ unsafe extern "system" fn tray_wnd_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     match msg {
+        WM_SHOW_EXISTING_WINDOW => {
+            if let Some(st) = TRAY_STATE.get() {
+                trigger_open_dashboard(st);
+            }
+            LRESULT(0)
+        }
         WM_TRAY_ICON => {
             let event = (lparam.0 as u32) & 0xFFFF;
             if event == WM_LBUTTONDBLCLK {
                 if let Some(st) = TRAY_STATE.get() {
-                    open_url_or_path(&st.dashboard_url());
+                    trigger_open_dashboard(st);
                 }
             } else if event == WM_RBUTTONUP {
                 show_context_menu(hwnd);
@@ -202,7 +271,14 @@ unsafe extern "system" fn tray_wnd_proc(
             if let Some(st) = TRAY_STATE.get() {
                 match cmd_id {
                     ID_TRAY_OPEN_DASHBOARD => {
-                        open_url_or_path(&st.dashboard_url());
+                        trigger_open_dashboard(st);
+                    }
+                    ID_TRAY_OPEN_BROWSER => {
+                        if let Some(cb) = TRAY_CALLBACK.get() {
+                            cb(TrayAction::OpenInBrowser);
+                        } else {
+                            open_url_or_path(&st.dashboard_url());
+                        }
                     }
                     ID_TRAY_COPY_MUSIC_URL => {
                         copy_text_to_clipboard(&st.widget_url());
@@ -222,6 +298,9 @@ unsafe extern "system" fn tray_wnd_proc(
                     ID_TRAY_EXIT => {
                         st.request_shutdown();
                         let _ = DestroyWindow(hwnd);
+                        if let Some(cb) = TRAY_CALLBACK.get() {
+                            cb(TrayAction::Exit);
+                        }
                     }
                     id if id >= ID_TRAY_SKIN_BASE => {
                         let idx = id - ID_TRAY_SKIN_BASE;
@@ -233,6 +312,10 @@ unsafe extern "system" fn tray_wnd_proc(
                     _ => {}
                 }
             }
+            LRESULT(0)
+        }
+        WM_CLOSE => {
+            let _ = DestroyWindow(hwnd);
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -272,7 +355,13 @@ unsafe fn show_context_menu(hwnd: HWND) {
         );
     }
 
-    let w_open = to_wide_null("Abrir Panel de Control");
+    let has_desktop_cb = TRAY_CALLBACK.get().is_some();
+    let w_open = to_wide_null(if has_desktop_cb {
+        "Abrir Comfy Companion Plus"
+    } else {
+        "Abrir Panel de Control"
+    });
+    let w_open_browser = to_wide_null("Abrir en navegador web");
     let w_copy_music = to_wide_null("Copiar URL Widget Música (OBS)");
     let w_copy_alerts = to_wide_null("Copiar URL Widget Alertas (OBS)");
     let w_skins = to_wide_null("Skin de Música");
@@ -281,6 +370,14 @@ unsafe fn show_context_menu(hwnd: HWND) {
     let w_exit = to_wide_null("Salir");
 
     let _ = AppendMenuW(menu, MF_STRING, ID_TRAY_OPEN_DASHBOARD, PCWSTR(w_open.as_ptr()));
+    if has_desktop_cb {
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            ID_TRAY_OPEN_BROWSER,
+            PCWSTR(w_open_browser.as_ptr()),
+        );
+    }
     let _ = AppendMenuW(menu, MF_STRING, ID_TRAY_COPY_MUSIC_URL, PCWSTR(w_copy_music.as_ptr()));
     let _ = AppendMenuW(menu, MF_STRING, ID_TRAY_COPY_ALERTS_URL, PCWSTR(w_copy_alerts.as_ptr()));
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());

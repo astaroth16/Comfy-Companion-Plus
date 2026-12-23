@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag de release (ej: v3.2.0-alpha.2)'
+        description: 'Tag de release (ej: v3.2.0)'
         required: true
-        default: 'v3.2.0-alpha.2'
+        default: 'v3.2.0'
         type: string
       prerelease:
         description: 'Marcar como pre-release'
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
           COMFY_KICK_BROKER_URL: ${{ vars.COMFY_KICK_BROKER_URL }}
         run: cargo build --release
 
-      - name: Verify PE .rsrc icon and version resources
+      - name: Verify PE .rsrc icon, version, manifest and static WebView2 linking
         run: |
           @'
           import struct
@@ -102,10 +102,40 @@ jobs:
           assert 3 in found and len(found[3][0]) == 7, f"Expected 7 RT_ICON frames, got {found.get(3)}"
           assert 14 in found and len(found[14][0]) >= 1, "RT_GROUP_ICON missing!"
           assert 16 in found and len(found[16][0]) >= 1, "RT_VERSION missing!"
+          assert 24 in found and len(found[24][0]) >= 1, "RT_MANIFEST missing!"
           assert "Comfy Companion Plus".encode("utf-16le") in rsrc_raw, "Missing ProductName UTF-16LE string"
+          assert b"WebView2Loader.dll" not in data, "Unexpected dynamic WebView2Loader.dll dependency on MSVC!"
           print("PE .rsrc OK:", {k: (len(v[0]), v[1]) for k, v in found.items()})
+          print("Static WebView2 check OK (no WebView2Loader.dll reference).")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw "PE .rsrc verification failed" }
+
+      - name: Sign Windows binary (optional Authenticode)
+        env:
+          SIGN_CERT_PFX_BASE64: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
+          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+          SIGN_TIMESTAMP_URL: ${{ secrets.SIGN_TIMESTAMP_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGN_CERT_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGN_CERT_PASSWORD)) {
+            Write-Host "Skipping Authenticode signing (SIGN_CERT_PFX_BASE64 / SIGN_CERT_PASSWORD not configured)."
+            exit 0
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGN_CERT_PFX_BASE64))
+          $tsUrl = if ([string]::IsNullOrWhiteSpace($env:SIGN_TIMESTAMP_URL)) { "http://timestamp.digicert.com" } else { $env:SIGN_TIMESTAMP_URL }
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+            Where-Object { $_.FullName -match "\\x64\\signtool\.exe$" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found" }
+          try {
+            & $signtool sign /f $pfxPath /p $env:SIGN_CERT_PASSWORD /fd SHA256 /tr $tsUrl /td SHA256 "target/release/comfy-companion.exe"
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed" }
+            & $signtool verify /pa /v "target/release/comfy-companion.exe"
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed" }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfxPath
+          }
 
       - name: Package portable ZIP and generate release notes
         env:
@@ -127,7 +157,7 @@ jobs:
               is_prerelease = "true" if "-" in tag else "false"
           else:
               tag = os.environ["INPUT_TAG"].strip()
-              is_prerelease = "true" if os.environ.get("INPUT_PRERELEASE", "true").lower() == "true" else "false"
+              is_prerelease = "true" if os.environ.get("INPUT_PRERELEASE", "false").lower() == "true" else "false"
 
           dist_dir = Path("dist")
           dist_dir.mkdir(exist_ok=True)
@@ -138,12 +168,15 @@ jobs:
           zip_name = f"ComfyCompanionPlus-{tag}-Windows-Portable.zip"
           zip_path = dist_dir / zip_name
           readme_path = Path("README.md")
+          license_path = Path("LICENSE")
           skins_dir = Path("assets/skins")
           root = "ComfyCompanionPlus-Portable"
 
           with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
               zf.write(exe_src, f"{root}/comfy-companion.exe")
               zf.write(readme_path, f"{root}/README.md")
+              if license_path.is_file():
+                  zf.write(license_path, f"{root}/LICENSE")
               for fp in sorted(skins_dir.rglob("*")):
                   if fp.is_file():
                       rel = fp.relative_to(skins_dir).as_posix()
@@ -154,6 +187,7 @@ jobs:
               assert zf.testzip() is None, "Corrupt ZIP archive"
               assert f"{root}/comfy-companion.exe" in names
               assert f"{root}/README.md" in names
+              assert f"{root}/LICENSE" in names
               assert f"{root}/skins/_base/template.html" in names
               skin_dirs = sorted({
                   n.split("/")[2] for n in names
@@ -174,22 +208,19 @@ jobs:
           exe_mb = exe_dst.stat().st_size / (1024 * 1024)
 
           notes = "\n".join([
-              f"**Comfy Companion Plus `{tag}`** — compilación automática nativa para Windows x64 con soporte multiplataforma para **Twitch, Kick y YouTube Live**, icono personalizado incrustado y metadatos de versión.",
+              f"**Comfy Companion Plus `{tag}`** — aplicación de escritorio **standalone nativa para Windows x64** (WebView2 embebido, sin depender del navegador) con soporte multiplataforma para **Twitch, Kick y YouTube Live**.",
               "",
               "### Archivos disponibles",
-              f"- **`{zip_name}`** *(recomendado, {zip_mb:.2f} MB)*: incluye `comfy-companion.exe`, `README.md` y la carpeta `skins/` con las 11 skins modulares de NowBar. Descomprimí en una carpeta y ejecutá `comfy-companion.exe`.",
-              f"- **`comfy-companion.exe`** *({exe_mb:.2f} MB)*: ejecutable autónomo portable x64 para Windows (con recursos `RT_ICON` en 16/24/32/48/64/128/256 px, `RT_GROUP_ICON` y `RT_VERSION`).",
+              f"- **`{zip_name}`** *(recomendado, {zip_mb:.2f} MB)*: incluye `comfy-companion.exe`, `README.md`, `LICENSE` y la carpeta `skins/` con las 11 skins modulares de NowBar. Descomprimí en una carpeta y ejecutá `comfy-companion.exe`.",
+              f"- **`comfy-companion.exe`** *({exe_mb:.2f} MB)*: ejecutable autónomo portable x64 con `WebView2LoaderStatic.lib` enlazado estáticamente, recursos `RT_ICON` (16/24/32/48/64/128/256 px), `RT_GROUP_ICON`, `RT_VERSION` y `RT_MANIFEST` (`asInvoker`, Win10/11 DPI `PerMonitorV2`).",
               "",
               "### Novedades principales",
+              "- **App de escritorio nativa standalone (WebView2)**: ventana oscura propia con icono personalizado, minimizado a bandeja al cerrar, enfoque de instancia única, delegación automática de OAuth al navegador del sistema con sincronización WebSocket instantánea y respaldo automático si falta WebView2 (`--browser` para modo navegador legado).",
               "- **Soporte multiplataforma unificado**:",
               "  - **Twitch** (IRC + EventSub + Helix API, emotes Twitch/7TV/BTTV/FFZ).",
-              "  - **Kick** (Centrifugo/Pusher en tiempo real, OAuth 2.1 PKCE, emotes nativos + 7TV, alertas y moderación).",
+              "  - **Kick** (Centrifugo/Pusher en tiempo real, OAuth 2.1 PKCE con broker integrado 1-clic, emotes nativos + 7TV, alertas y moderación).",
               "  - **YouTube Live** (modo dual público zero-quota Innertube + Data API v3 / Google OAuth 2.0 PKCE, Super Chats, Membresías y emojis).",
-              "- **Icono y branding**: icono propio incrustado en `comfy-companion.exe`, bandeja del sistema de Windows, favicon (`/favicon.ico`) y cabecera del panel web (`/assets/app_icon.png`).",
-              "",
-              "### Notas rápidas de OAuth",
-              "- **Kick Redirect URI**: `http://localhost:3800/auth/kick/callback` *(usar `localhost`, no `127.0.0.1`)*.",
-              "- **YouTube Redirect URI**: `http://127.0.0.1:3800/auth/youtube/callback` *(con YouTube Data API v3 habilitada; opcional para lectura pública)*.",
+              "- **Manifiesto, licencia MIT y SmartScreen**: `app.manifest` embebido, licencia MIT y guía de opciones de firma digital en `docs/code-signing.md`.",
               "",
               "### Checksums SHA-256",
               "| Archivo | Tamaño | SHA-256 |",

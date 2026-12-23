@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Comfy Companion Plus v3.2 Alpha — Studio</title>
+  <title>Comfy Companion Plus v3.2 — Studio</title>
   <link rel="icon" href="/favicon.ico" />
   <link rel="apple-touch-icon" href="/assets/app_icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1668,7 +1668,7 @@
           <img src="/assets/app_icon.png" alt="Comfy Companion Plus" style="width:42px;height:42px;border-radius:8px;display:block;image-rendering:auto;" />
         </div>
         <div>
-          <h1>COMFY COMPANION PLUS v3.2 ALPHA</h1>
+          <h1>COMFY COMPANION PLUS v3.2</h1>
           <p>Estudio 16-Bit Local: OBS + Twitch + Kick + YouTube + Alertas + Soundboard + NowBar SMTC</p>
         </div>
       </div>
@@ -7475,6 +7475,21 @@
       fetch('/api/state')
         .then((r) => r.json())
         .then((d) => renderStatus(d.status))
+        .catch(() => {});
+    });
+
+    window.companionBus.on('auth:update', (ev) => {
+      if (ev && ev.connected) {
+        const plat = ev.platform === 'kick' ? 'Kick' : ev.platform === 'youtube' ? 'YouTube' : 'Twitch';
+        const label = ev.label ? ` (${ev.label})` : '';
+        showToast(`✅ ${plat}${label} conectado`);
+      }
+      fetch('/api/state')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.state) renderAllState(d.state);
+          if (d.status) renderStatus(d.status);
+        })
         .catch(() => {});
     });
 

@@ -1,6 +1,6 @@
 [package]
 name = "comfy-companion"
-version = "3.2.0-alpha.2"
+version = "3.2.0"
 edition = "2021"
 description = "Standalone portable Rust stream companion for Twitch, Kick, YouTube, OBS, Soundboard & NowBar SMTC Music"
 
@@ -27,6 +27,10 @@ windows = { version = "0.54.0", features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(windows)'.dependencies]
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.58", default-features = false }
 
 [profile.release]
 opt-level = "z"

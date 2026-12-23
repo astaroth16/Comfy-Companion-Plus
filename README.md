@@ -1,14 +1,18 @@
 <div align="center">
   <img src="assets/app_icon.png" alt="Comfy Companion Plus Icon" width="96" height="96" />
-  <h1>Comfy Companion Plus <code>v3.2.0-alpha.2</code></h1>
-  <p><strong>Estudio local multiplataforma en un solo ejecutable para Twitch, Kick y YouTube Live</strong></p>
+  <h1>Comfy Companion Plus <code>v3.2.0</code></h1>
+  <p><strong>App de escritorio standalone y multiplataforma en un solo ejecutable para Twitch, Kick y YouTube Live</strong></p>
   <p>
-    <a href="https://github.com/astaroth16/Comfy-Companion-Plus/releases"><strong>Descargar Release para Windows (Portable .zip / .exe)</strong></a>
+    <a href="https://github.com/astaroth16/comfy-companion/releases"><strong>Descargar Release para Windows (Portable .zip / .exe)</strong></a>
   </p>
 </div>
 
-Aplicación **100% local, portable y autónoma** escrita en Rust que unifica en un solo ejecutable sin dependencias externas:
+Aplicación **100% local, portable y autónoma** escrita en Rust que abre en su propia **ventana nativa de Windows (WebView2)** —sin depender del navegador— y unifica en un solo ejecutable:
 
+- **Ventana Nativa Standalone (`WebView2` embebido)**:
+  - Interfaz de escritorio oscura con icono propio, minimizado a la bandeja del sistema al cerrar (`--no-tray` para cerrar del todo) y enfoque automático si volvés a abrir el `.exe`.
+  - **OAuth automático en navegador del sistema**: al iniciar sesión en Twitch, Kick o Google/YouTube, la autorización se abre en tu navegador predeterminado (Google bloquea WebViews embebidos), sincroniza el estado en tiempo real vía WebSocket y vuelve a traer al frente la ventana de la app.
+  - **Respaldo automático y modo legado**: si el equipo no tiene Microsoft Edge WebView2 Runtime, abre automáticamente el navegador predeterminado; también podés forzar el modo clásico con `--browser` (o `--no-browser` para solo servidor).
 - **Soporte Multiplataforma (`Twitch`, `Kick` y `YouTube Live`)**:
   - **Twitch (IRC + EventSub + Helix API)**: Chat en vivo con emotes de **Twitch, 7TV, BetterTTV y FrankerFaceZ**, **Combo de Emotes**, editor completo de **Información del Stream** (título, categoría, etiquetas, idioma, descriptores CCL, contenido de marca y presets), moderación rápida y marcadores. Se puede activar/desactivar desde Configuración.
   - **Kick (Realtime Centrifugo/Pusher + OAuth 2.1 PKCE + API v1/v2)**: Conexión pública automática por slug (con negociación dinámica Centrifugo + respaldo Pusher y caché local de IDs), emotes nativos `[emote:id:name]` + 7TV de Kick, alertas (subs, resubs, giftsubs, hosts/raids, KICKs, canjes, follows), envío de chat, edición de título/categoría/tags y moderación. Redirect URL para app OAuth: `http://localhost:3800/auth/kick/callback`.
@@ -42,9 +46,21 @@ Aplicación **100% local, portable y autónoma** escrita en Rust que unifica en 
 
 ## Cómo usar la versión portable (Windows)
 
-1. Descargá `ComfyCompanionPlus-v3.2.0-alpha.2-Windows-Portable.zip` (o el ejecutable `comfy-companion.exe`) desde [**GitHub Releases**](https://github.com/astaroth16/Comfy-Companion-Plus/releases) y descomprimilo en una carpeta.
+1. Descargá `ComfyCompanionPlus-v3.2.0-Windows-Portable.zip` (o el ejecutable `comfy-companion.exe`) desde [**GitHub Releases**](https://github.com/astaroth16/comfy-companion/releases) y descomprimilo en una carpeta.
 2. Ejecutá `comfy-companion.exe`.
-3. Se abrirá el **Panel de Control** en `http://127.0.0.1:3800` y quedará el icono de **Comfy Companion Plus** en la bandeja del sistema junto al reloj de Windows.
+3. Se abrirá la **ventana nativa de Comfy Companion Plus** (sin necesitar navegador externo) y quedará su icono en la bandeja del sistema junto al reloj de Windows. Al cerrar la ventana se minimiza a la bandeja para que los widgets de OBS sigan activos; para cerrar completamente usá **clic derecho en la bandeja → Salir**.
+
+### Opciones de línea de comandos
+
+- `--browser`: abre el panel en tu navegador web en vez de la ventana nativa WebView2.
+- `--no-browser`: inicia solo el servidor local en segundo plano (sin ventana ni navegador).
+- `--no-tray`: desactiva el icono de bandeja del sistema (cerrar la ventana finaliza la app).
+- `--port <N>`: cambia el puerto HTTP local (por defecto `3800`).
+- `--portable-dir <ruta>`: define otra carpeta base para `data/` y `skins/`.
+
+## Windows SmartScreen y firma digital
+
+El ejecutable incluye manifiesto de Windows (`asInvoker`, Win10/11, `PerMonitorV2`), metadatos de versión `3.2.0`, licencia MIT y checksums SHA-256 en cada release. Como todavía no cuenta con firma Authenticode comercial, SmartScreen puede mostrar un aviso en las primeras descargas. Consultá la guía completa de opciones (Microsoft Store MSIX, SignPath Foundation gratis, Certum Open Source SimplySign, etc.) en [`docs/code-signing.md`](docs/code-signing.md).
 
 ## URLs para Fuentes de Navegador en OBS
 
@@ -71,7 +87,7 @@ Los widgets principales aceptan filtro opcional `?platform=twitch`, `?platform=k
 
 ## Compilar desde el código fuente
 
-Requisitos: **Rust** (`cargo`, target `x86_64-pc-windows-msvc` en Windows o `x86_64-pc-windows-gnu` para compilación cruzada).
+Requisitos: **Rust** (`cargo`, target `x86_64-pc-windows-msvc` en Windows o `x86_64-pc-windows-gnu` para compilación cruzada). En Windows MSVC, `WebView2LoaderStatic.lib` se enlaza estáticamente dentro de un único `.exe` portable.
 
 ```powershell
 cargo test
@@ -79,3 +95,7 @@ cargo build --release
 ```
 
 El binario compilado se genera en `target/release/comfy-companion.exe`.
+
+## Licencia
+
+Distribuido bajo licencia [MIT](LICENSE).

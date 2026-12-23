@@ -4,6 +4,7 @@ mod audio_viz;
 mod chat_router;
 mod community;
 mod crypto_util;
+mod desktop;
 mod emotes;
 mod kick_client;
 mod media;
@@ -45,6 +46,7 @@ use windows::Win32::System::Threading::CreateMutexW;
 struct CliOptions {
     port_override: Option<u16>,
     no_browser: bool,
+    browser_mode: bool,
     no_tray: bool,
     portable_dir: Option<PathBuf>,
 }
@@ -53,6 +55,7 @@ fn parse_cli() -> CliOptions {
     let mut opts = CliOptions {
         port_override: None,
         no_browser: false,
+        browser_mode: false,
         no_tray: false,
         portable_dir: None,
     };
@@ -70,6 +73,7 @@ fn parse_cli() -> CliOptions {
                 }
             }
             "--no-browser" => opts.no_browser = true,
+            "--browser" => opts.browser_mode = true,
             "--no-tray" => opts.no_tray = true,
             "--portable-dir" => {
                 if let Some(val) = args.next() {
@@ -106,7 +110,7 @@ fn main() {
             let handle = CreateMutexW(None, false, w!("Local\\ComfyGamersCompanionSingleInstanceMutex"));
             if GetLastError() == ERROR_ALREADY_EXISTS {
                 let target = "http://127.0.0.1:3800/";
-                if !cli.no_browser {
+                if !cli.no_browser && (cli.browser_mode || !tray::focus_existing_window()) {
                     tray::open_url_or_path(target);
                 }
                 return;
@@ -194,19 +198,24 @@ fn main() {
     kick.spawn();
     youtube.spawn();
 
-    if !cli.no_browser && state.config_snapshot().open_dashboard_on_start {
-        let dash = state.dashboard_url();
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(350));
-            tray::open_url_or_path(&dash);
-        });
-    }
+    let open_on_start = state.config_snapshot().open_dashboard_on_start;
+    if cli.no_browser || cli.browser_mode {
+        if !cli.no_browser && open_on_start {
+            let dash = state.dashboard_url();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(350));
+                tray::open_url_or_path(&dash);
+            });
+        }
 
-    if cli.no_tray {
-        while !state.is_shutdown() {
-            thread::sleep(Duration::from_millis(250));
+        if cli.no_tray {
+            while !state.is_shutdown() {
+                thread::sleep(Duration::from_millis(250));
+            }
+        } else {
+            tray::run_tray_loop(Arc::clone(&state));
         }
     } else {
-        tray::run_tray_loop(Arc::clone(&state));
+        desktop::run_desktop_app(Arc::clone(&state), !cli.no_tray, open_on_start);
     }
 }
